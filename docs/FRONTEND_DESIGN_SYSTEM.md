@@ -2,17 +2,7 @@
 
 ## Creative direction
 
-The studio ledger direction uses warm paper, dark olive navigation, and a brass accent drawn from the company mark. Its visual cues come from studio contact sheets and production schedules. Rules, aligned numbers and date groups make busy pages easy to scan. The existing studio photograph and logo anchor sign-in. Operational pages give that space to work and records.
-
-Three directions were considered.
-
-| Direction | Evaluation |
-| --- | --- |
-| Studio ledger | Warm, legible surfaces, familiar photographic branding and clear hierarchy for schedules and finance. Selected. |
-| Monochrome darkroom | A strong fit for image editing sessions. The studio also uses this product outdoors, at shoots, and for long finance and attendance tables. |
-| Architectural operations | A crisp neutral grid suits large tables. The brand would rely more heavily on its logo to distinguish it from a general office tool. |
-
-The application uses a light workspace with dark navigation. A separate dark theme would benefit some editors in dim rooms, but this phase prioritizes field visibility and consistent contrast across reports, statuses and dialogs. Theme controls would need their own complete visual and contrast pass.
+Concept Photography uses the signature black and yellow of its original logo. Light mode pairs white records with an off-white canvas and black navigation. Dark mode uses a deep black canvas and charcoal surfaces. Both modes use yellow for primary actions and selected navigation. Thin rules, aligned numbers and date groups keep schedules and records readable. The original studio photograph and small company logo anchor sign-in.
 
 ## Skills and resources
 
@@ -22,25 +12,24 @@ The application uses a light workspace with dark navigation. A separate dark the
 | Cloud Environment Runtime | Read the skill and its repository reference. Verified the repository, branch and baseline checkout, used isolated local servers, avoided reserved ports and delivered evidence via workspace files. |
 | Playwright, Chromium and axe-core | Reused the available local tools for viewport, keyboard, performance and accessibility checks. These tools are outside the workspace's runtime dependency tree. |
 | Repository fixtures and prior verification | Used `scripts/demo.js`, the existing workflow rehearsal, the production acceptance checklist and the prior performance report as the baseline. |
-| Existing assets and local dependencies | Reused the company mark, login photograph, Inter and Manrope from the installed Fontsource packages, and Lucide from the local package. |
+| Existing assets and local dependencies | Reused the original company artwork, sign-in photograph and local Lucide icons, and installed the owner-supplied NOHEMI variable font. |
 
-The cloud skill catalog and executor skills were checked, along with repository and parent instructions. The available cloud catalog listed runtime, desktop and environment onboarding. The last one covers environment setup. The executor had no skills and the checkout had no applicable AGENTS.md. The specifically named frontend design, UI/UX, design system, impeccable, Playwright and accessibility skill packages were unavailable. Playwright and axe-core tooling was available and used directly. No packages, artwork, fonts or design subscriptions were added.
+The cloud skill catalog and executor skills were checked, along with repository and parent instructions. The available cloud catalog listed runtime, desktop and environment onboarding. The last one covers environment setup. The executor had no skills and the checkout had no applicable AGENTS.md. The specifically named frontend design, UI/UX, design system, impeccable, Playwright and accessibility skill packages were unavailable. Playwright and axe-core tooling was available and used directly. The design uses the supplied font and existing artwork and dependencies.
 
 ## Color and typography
 
 | Role | Token or value | Use |
 | --- | --- | --- |
-| Paper, surfaces and rules | `--paper #f3f2e9`, `--white #fffdf7`, `--stroke #dcd9cb` | Page, tables, dialogs and separators |
-| Main and secondary text | `--ink #282a20`, `--muted #5d5e50` | Headlines, data and supporting copy |
-| Olive and dark navigation | `--accent #444e2d`, `--accent-hover #323b21`, `--night #23261a` | Primary actions, links and navigation |
-| Brass | `--brass #d6c377`, `--gold #6e561f` | Mark-aligned accents, review counts and selected date emphasis |
-| Input and focus | `--control #a49f88`, `--focus #6c632c` | Input boundaries and visible keyboard focus |
-| Semantic states | Sage, sand, peach and neutral | Positive, attention, interruption and inactive states, always paired with text |
-| Plots | Olive and umber | Paired measures, with a legend and exact-value table |
+| Signature | `--brand-black: #000000`, `--brand-yellow: #fcd901` | Black sampled from opaque wordmark pixels in `concept-logo.png`. Yellow sampled from opaque mark pixels in that logo and `brand-mark.png`. |
+| Light surfaces | `--paper: #f5f5f5`, `--white: #ffffff`, `--stroke: #dadada`, `--ink: #141414` | Canvas, panels, dividers and text. |
+| Dark surfaces | `--paper: #101010`, `--white: #1c1c1c`, `--surface-tint: #242424`, `--ink: #f4f4f4` | Canvas, panels, secondary panels and text. |
+| Actions | `--action` and `--nav-selected` | Signature yellow with black labels. Light buttons have a defined border. Dark links and focus can use yellow against charcoal. |
+| Semantic states | Green, amber, red and neutral | Text labels accompany status color. |
+| Charts | Black and yellow on light. Yellow and light gray on dark. | The second series has a dashed outline. Legends and value tables identify both series. |
 
-Manrope is retained for workspace headings and prominent totals. Inter is retained for navigation, data and forms. The lightweight sign-in and public launcher use system typography. Headings are generally 27–32 px, body copy 13–14 px and compact metadata 11–12 px. Numbers for times, currency and quantities use tabular figures. Status labels keep their words at small widths where they affect a decision.
+NOHEMI is the primary family, from the main headings to form controls, charts and paper reports. The variable face provides weights 100–900 through one request. Body copy uses 400, navigation 500, actions 600, and headings and statistics use 700–800. The fallback chain covers unsupported glyphs such as the Indian rupee sign. The public launcher uses the device's native fonts within the supplied license's redistribution limits. [Font and license details](FONT_LICENSES.md)
 
-The spacing scale uses 4, 8, 12, 16, 24 and 32 px. Most surfaces use a 6 px corner radius and thin dividers. Compact UI favors grouped rows and open space. Dialog elevation marks the active interaction layer. Inter and Manrope use the SIL Open Font License, and Lucide uses the ISC license. [Dependency and license notes](ZERO_COST_AUDIT.md)
+The spacing scale uses 4, 8, 12, 16, 24 and 32 px. Most surfaces use a 6 px corner radius and thin dividers. Use grouped rows and open space. Dialog elevation marks the active interaction layer.
 
 ## Component and layout patterns
 
@@ -61,7 +50,7 @@ Checked viewport widths are 320, 375, 390, 768, 1024, 1440 and 1920 px. Those ch
 
 ## Visual review
 
-The downloadable design evidence opens with `DESIGN_REVIEW.html` and contains the `before`, `iteration-1` and `after` folders, browser and Lighthouse reports, and a matched sign-in benchmark. The baseline is commit `ada6b2f` and the records are synthetic. The demo was expanded to include bookings on the current studio day so the final agenda also exercises populated rows. Matched dashboard captures use identical fixture data for both versions.
+The original Studio Ledger design evidence opens with `DESIGN_REVIEW.html` and contains the `before`, `iteration-1` and `after` folders, browser and Lighthouse reports, and a matched sign-in benchmark. The baseline is commit `ada6b2f` and the records are synthetic. The demo was expanded to include bookings on the current studio day so the final agenda also exercises populated rows. Matched dashboard captures use identical fixture data for both versions.
 
 | View | Before | After |
 | --- | --- | --- |
@@ -75,10 +64,10 @@ The intermediate captures showed cramped break controls and a large full-width l
 
 ## Appearance, guidance and paper reports
 
-- Light keeps the warm paper and olive Studio Ledger palette. Dark uses charcoal and olive panels with brass focus and action colors. Shared tokens control text, surfaces, borders, charts and semantic states. System default follows the device setting until the user selects a fixed appearance.
+- Light and Dark share the signature action colors and black navigation. System default follows the device setting until the user selects a fixed appearance. The self-hosted sign-in, workspace and offline screen share appearance preferences.
 - Optional setup uses the same panels and action spacing as employee views. Help keeps onboarding and phone installation guidance available from the sidebar. Write instructions for the step the employee can take and disclose location interruptions where they apply.
 - The notification feed uses stable operational categories, text labels for state and contextual actions. It uses the same alert and action colors as the rest of the workspace.
 - The mobile navigation drawer contains keyboard focus until it closes. Active links retain their visible label and state. Narrow clock and guide actions have touch targets of at least 44 px. Focus indicators retain visibility in forced-colors mode.
-- Branded reports print on A4 with the Concept mark, reporting period, IST generation time, repeated table headings and page numbering in supported browsers. Finance numbers use aligned Indian currency and worksheet columns split over companion tables.
+- Branded reports print on white A4 paper with black NOHEMI text, a thin yellow rule, the Concept mark, reporting period, IST generation time, repeated table headings and page numbering in supported browsers. Finance numbers use aligned Indian currency and worksheet columns split over companion tables.
 
 [Theme and mobile verification](UX_RELEASE_VERIFICATION.md)

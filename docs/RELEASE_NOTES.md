@@ -2,6 +2,7 @@
 
 Use this candidate for controlled office rehearsal. [Candidate tag](https://github.com/Marykamalaperli/Concept-Photography/tree/v1.0.0-rc.3) · [Office acceptance](PRODUCTION_ACCEPTANCE.md)
 
+- **Signature branding** uses the original logo black and yellow in Light, Dark and System appearances. Install the supplied variable NOHEMI archive locally for the self-hosted sign-in, workspace, offline screen and A4 reports. The public launcher uses system fonts within the license limits. [Font installation and verification](FONT_LICENSES.md)
 - **Employee Insights** gives administrators an employee directory link, daily, weekly and monthly filters, time and task comparisons, shoot participation, revenue allocations, corrections, work history and prepared trends.
 - **The employee workspace** puts the current shift, assigned work, shoot locations, plans, requests, footage, notifications and own payslips first. Attendance shows personal first and last clock times and allows correction requests.
 - **Weekly reports** are prepared by the office server in Asia/Kolkata. Administrators can open archived summaries, compare employees, export CSV and print branded A4 PDFs. The server also prepares historical monthly rollups.

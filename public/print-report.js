@@ -5,7 +5,7 @@ const amountHeadings = new Set(['amount', 'total', 'expected', 'received', 'pend
   'net pay', 'deductions', 'allocated value']);
 const actionHeadings = new Set(['', 'action', 'actions', 'time change']);
 
-export function printReport({ title, period, subject, content, source }) {
+export async function printReport({ title, period, subject, content, source }) {
   document.querySelector('#print-document')?.remove();
   const report = document.createElement('article');
   report.id = 'print-document';
@@ -34,6 +34,15 @@ export function printReport({ title, period, subject, content, source }) {
   }
   body.querySelectorAll('[id]').forEach((node) => node.removeAttribute('id'));
   document.body.append(report);
+  if (document.fonts) {
+    await Promise.allSettled([
+      document.fonts.load('400 12px Nohemi', 'Concept Photography'),
+      document.fonts.load('750 19px Nohemi', 'Concept Photography'),
+      report.querySelector('.print-header img').decode(),
+    ]);
+    await document.fonts.ready;
+  }
+  if (!report.isConnected) return;
   window.addEventListener('afterprint', () => report.remove(), { once: true });
   window.print();
 }

@@ -1,0 +1,11 @@
+@font-face{
+  font-family:"Nohemi";
+  src:url("./fonts/nohemi/Nohemi-VF-BF6438cc58ad63d.ttf") format("truetype");
+  font-weight:100 900;
+  font-style:normal;
+  font-display:swap;
+}
+
+:root{
+  --font-installed:"Nohemi",var(--font-fallback);
+}

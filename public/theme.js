@@ -9,7 +9,7 @@
     const dark = preference === 'dark' || (preference === 'system' && system.matches);
     root.dataset.themePreference = preference;
     root.dataset.theme = dark ? 'dark' : 'light';
-    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#171b14' : '#23261a');
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#101010' : '#000000');
     for (const field of document.querySelectorAll('select[data-appearance]')) field.value = preference;
   }
 

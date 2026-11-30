@@ -16,10 +16,12 @@ Set-Location .\workspace
 git checkout --detach v1.0.0-rc.3
 Set-ExecutionPolicy -Scope Process RemoteSigned
 .\scripts\install.ps1
+npm.cmd run install:font -- "C:\path\Nohemi-Font-Family.zip"
+npm.cmd run install:font -- --check
 notepad .env
 ```
 
-Record the output of `git rev-parse HEAD` against the published candidate before installing. Keep the rehearsal database and backup paths separate from the eventual production installation. [Release notes](RELEASE_NOTES.md)
+Record the output of `git rev-parse HEAD` against the published candidate before installing. Use the owner-supplied font archive and replace the example path above. Install the font before starting the server. Keep the rehearsal database and backup paths separate from the eventual production installation. [Release notes](RELEASE_NOTES.md) · [Font installation and license](FONT_LICENSES.md)
 
 Use a dedicated folder for the database and another for backups. Restrict their Windows ACLs and the ACLs for `.env` and TLS key files to the service account and designated administrators. For example, use `DATABASE_PATH=C:/ConceptPrivate/workforce.sqlite` and `BACKUP_DIRECTORY=D:/ConceptBackups` in `.env`. Create these volumes or folders only where appropriate for the office machine. Set `HOST=127.0.0.1` for the local rehearsal.
 

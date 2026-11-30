@@ -5,11 +5,13 @@
 Install Git and Node.js 24, open PowerShell, then run these commands from the reviewed checkout. Use the exact `v1.0.0-rc.3` tag for controlled office acceptance. [Release notes](docs/RELEASE_NOTES.md)
 
 ```powershell
+npm.cmd run install:font -- "C:\path\Nohemi-Font-Family.zip"
+npm.cmd run install:font -- --check
 .\scripts\setup-office.ps1 -CheckOnly
 .\scripts\setup-office.ps1
 ```
 
-Open the address printed in PowerShell. Use the separate temporary administrator and employee sign-ins shown there. Try a schedule, attendance and an approval, then press Ctrl+C to remove the synthetic rehearsal. [Windows installation](docs/INSTALLATION.md)
+Use the local path to the original archive. Open the address printed in PowerShell. Use the separate temporary administrator and employee sign-ins shown there. Try a schedule, attendance and an approval, then press Ctrl+C to remove the synthetic rehearsal. [Windows installation](docs/INSTALLATION.md) · [Font license](docs/FONT_LICENSES.md)
 
 ## Prepare an approved office installation
 

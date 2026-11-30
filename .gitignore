@@ -15,3 +15,7 @@ uploads/
 *.sqlite3-*
 *.sqlite.files/
 *.sqlite3.files/
+
+# Locally installed licensed font files
+/public/fonts/nohemi/
+/Nohemi-Font-Family.zip

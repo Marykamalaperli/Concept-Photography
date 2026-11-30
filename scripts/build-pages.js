@@ -2,7 +2,7 @@ import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { accessView, workspaceAddress } from '../public/access-view.js';
+import { accessView, appearanceField, workspaceAddress } from '../public/access-view.js';
 
 const output = new URL('../dist/', import.meta.url);
 const publicFiles = new URL('../public/', import.meta.url);
@@ -13,11 +13,12 @@ async function renderAccess(entry, slot, content, scriptName) {
   const iconPath = /\.\/icons\/([a-z0-9-]+)\.svg/g;
   const icons = [...new Set([...content.matchAll(iconPath)].map(([path]) => path))];
   const dataUrl = async (base, asset, type) => `data:${type};base64,${(await readFile(new URL(asset, base))).toString('base64')}`;
-  const [css, photo, logo, iconData, script] = await Promise.all([
+  const [css, photo, logo, iconData, appearance, script] = await Promise.all([
     readFile(new URL('access.css', publicFiles), 'utf8'),
     dataUrl(publicFiles, 'sign-in.avif', 'image/avif'),
     dataUrl(publicFiles, 'sign-in-logo.png', 'image/png'),
     Promise.all(icons.map((path) => dataUrl(packages, `lucide-static/${path.slice(2)}`, 'image/svg+xml'))),
+    readFile(new URL('theme.js', publicFiles), 'utf8'),
     scriptName ? build({
       entryPoints: [fileURLToPath(new URL(scriptName, publicFiles))],
       bundle: true, write: false, minify: true, format: 'esm',
@@ -26,10 +27,12 @@ async function renderAccess(entry, slot, content, scriptName) {
   const inlineIcons = new Map(icons.map((path, index) => [path, iconData[index]]));
   const body = content.replace('./sign-in.avif', photo).replace('./sign-in-logo.png', logo)
     .replace(iconPath, (path) => inlineIcons.get(path));
-  const scriptHash = script ? ` 'sha256-${createHash('sha256').update(script).digest('base64')}'` : '';
-  const policy = `default-src 'self'; script-src 'self'${scriptHash}; img-src 'self' data:; connect-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'none'`;
+  const scriptHashes = [appearance, script].filter(Boolean)
+    .map((source) => "'sha256-" + createHash('sha256').update(source).digest('base64') + "'").join(' ');
+  const policy = `default-src 'self'; script-src 'self' ${scriptHashes}; img-src 'self' data:; connect-src 'self'; style-src 'self' 'unsafe-inline'; form-action 'self'; base-uri 'none'`;
   const head = [
     `<meta http-equiv="Content-Security-Policy" content="${policy}">`,
+    `<script>${appearance}</script>`,
     `<style>${css.trim()}</style>`,
     script && `<script type="module">${script}</script>`,
   ].filter(Boolean).join('\n  ');
@@ -62,7 +65,7 @@ function openWorkspaceView(workspace) {
   return accessView({
     title: 'Sign in',
     description: workspace ? 'Continue to your company workspace to sign in.' : 'Enter your workspace address to reach company sign-in.',
-    content,
+    content: content + appearanceField(),
   });
 }
 
@@ -81,8 +84,4 @@ await Promise.all([
   writeFile(new URL('index.html', output), html),
   writeFile(new URL('.nojekyll', output), ''),
   cp(new URL('lucide-static/LICENSE', packages), new URL('lucide-LICENSE.txt', output)),
-  ...['inter', 'manrope'].flatMap((font) => [
-    cp(new URL(`@fontsource-variable/${font}/files/${font}-latin-wght-normal.woff2`, packages), new URL(`${font}.woff2`, output)),
-    cp(new URL(`@fontsource-variable/${font}/LICENSE`, packages), new URL(`${font}-LICENSE.txt`, output)),
-  ]),
 ]);
