@@ -33,3 +33,7 @@
 ## Recommended GitHub protections
 
 Configure these only with repository-owner approval. Require a pull request and an appropriate reviewer on both long-lived branches. Require `checks (ubuntu-latest)` and `checks (windows-latest)` and require the branch to be current before merging. The Ubuntu job includes the dependency audit. Restrict force-push and deletion. Keep Pages publication as a manual approval on `main` following the approved HTTPS and data cutover. [Current GitHub rulesets](https://github.com/Marykamalaperli/Concept-Photography/rules)
+
+## Production handover documentation
+
+`docs/production-cutover-handover` starts at the tagged integration `595603b1a656d8ffd5262d26b2269bdd581d118a`. It documents the physical rehearsal, deployment transition, production cutover and rollback. `v1.0.0-rc.1` remains the code reference for the office rehearsal. [Handover](PRODUCTION_HANDOVER.md) · [Documentation branch](https://github.com/Marykamalaperli/Concept-Photography/tree/docs/production-cutover-handover) · [Branch checks](https://github.com/Marykamalaperli/Concept-Photography/actions?query=branch%3Adocs%2Fproduction-cutover-handover)
