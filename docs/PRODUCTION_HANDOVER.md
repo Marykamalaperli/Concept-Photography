@@ -2,6 +2,8 @@
 
 Start with a controlled Windows rehearsal of **v1.0.0-rc.1** at `595603b1a656d8ffd5262d26b2269bdd581d118a`. The rehearsal uses an isolated SQLite database and synthetic accounts. The production cutover is a separate, owner-approved operation. [Verified tag](https://github.com/Marykamalaperli/Concept-Photography/tree/v1.0.0-rc.1) · [Exact verification run](https://github.com/Marykamalaperli/Concept-Photography/actions/runs/46147705079)
 
+For the newer UX candidate, use the pinned `v1.0.0-rc.2` release and its rehearsal checklist. The instructions below document the original approved handover sequence. [RC.2 release notes](RELEASE_NOTES.md) · [RC.2 office acceptance](PRODUCTION_ACCEPTANCE.md)
+
 ## Read in this order
 
 | When | Document | Use |

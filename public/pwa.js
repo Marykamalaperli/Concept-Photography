@@ -77,9 +77,11 @@ export async function watchWorkspaceUpdates({ canReload, warn }) {
     banner.hidden = !registration.waiting || !serviceWorkers.controller;
   }
 
-  registration.addEventListener('updatefound', () => {
+  function observeInstallation() {
     registration.installing?.addEventListener('statechange', announceUpdate);
-  });
+  }
+  registration.addEventListener('updatefound', observeInstallation);
+  observeInstallation();
   announceUpdate();
 
   let requested = false;

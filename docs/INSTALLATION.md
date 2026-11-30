@@ -13,7 +13,7 @@ New-Item -ItemType Directory -Path C:\ConceptOffice -Force
 Set-Location C:\ConceptOffice
 git clone https://github.com/Marykamalaperli/Concept-Photography.git workspace
 Set-Location .\workspace
-git checkout --detach v1.0.0-rc.1
+git checkout --detach v1.0.0-rc.2
 Set-ExecutionPolicy -Scope Process RemoteSigned
 .\scripts\install.ps1
 notepad .env
@@ -94,3 +94,11 @@ The script verifies that the full commit SHA is on `main` and backs up the datab
 Once the office server and migrated data are verified, set the `WORKSPACE_URL` repository variable to the office HTTPS URL. In GitHub, use **Settings → Pages → GitHub Actions**. Run **Actions → Publish approved office launcher** on `main` and confirm the cutover in the workflow input. Recheck the destination, HTTPS, and sign-in before announcing the switch.
 
 For an installation with private attachments, review `FILE_STORAGE_DIRECTORY` and `FILE_RETENTION_DAYS` in [.env.example](../.env.example). Keep each backup and its adjacent `.files` folder together. Follow the [attachment recovery steps](OPERATIONS.md#private-attachments-and-recovery) when rehearsing a restore.
+
+## Install the workspace on employee phones
+
+Open the trusted HTTPS rehearsal address on the phone and sign in. Go to **Help** for device instructions. In Chrome on Android, use **Install workspace** when available or open the Chrome menu and choose **Install app** or **Add to Home screen**. In Safari on iPhone, use **Share**, then **Add to Home Screen**, and reopen the workspace from the icon. Keep the workspace active while verifying GPS. Review reminder permissions separately in **Notifications**.
+
+If a workspace update is ready, save open work before choosing **Reload workspace**. The offline fallback offers a link back to the workspace when the connection returns. Saved work syncs under the account that created it.
+
+[Device acceptance checks](PRODUCTION_ACCEPTANCE.md)

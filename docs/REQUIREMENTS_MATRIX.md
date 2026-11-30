@@ -200,3 +200,16 @@ All frontend verification uses a temporary SQLite rehearsal. The redesign starts
 | Synthetic migration and restore | Met | `npm run migration:rehearse` checks financial, credential, relationship and attendance reconciliation in a new SQLite file and restored copy. [Migration guide](MIGRATION.md) |
 | Exact rehearsal candidate | Published tag records the verified commit | `v1.0.0-rc.1` identifies the reviewed integration. [Release notes](RELEASE_NOTES.md) |
 | Office and production acceptance | Pending | Real office networking, staff devices, historical migration, recovery and owner sign-off remain on the acceptance checklist. [Office acceptance](PRODUCTION_ACCEPTANCE.md) |
+
+## Optional user experience release
+
+| Requirement | Verification |
+| --- | --- |
+| Light, Dark and System default | Browser checks for selection, start-up, OS changes, reload, offline fallback and light print. |
+| Role-aware employee setup and Help | Employee skip, resume, completion, account isolation and the administrator Help view. No location call is triggered by the guide. |
+| Mobile PWA | Maskable icon, Apple touch icon, keyboard-accessible help, install event, waiting worker, safe reload and cached public fallback. Real installation and device settings are checked during office acceptance. |
+| A4 documents | Browser-generated synthetic PDFs for daily, weekly and monthly worksheets, attendance, revenue, payroll, finance, schedules, project summaries and footage verification. Spreadsheet exports for finances and worksheets use CSV. |
+| Notifications | Grouping by event category, priority, chronological timestamps, read filters, contextual actions and per-device reminder controls. |
+| Keyboard and responsive design | Chromium focus, reflow, touch and reduced-motion checks, plus Axe across both appearances. Screen readers and physical touch checks belong to office acceptance. |
+| Optional scope | Unified search and additional favorites, ordering and density preferences were deferred. |
+| Candidate identity | [Exact release tag](https://github.com/Marykamalaperli/Concept-Photography/tree/v1.0.0-rc.2) and [verification](UX_RELEASE_VERIFICATION.md). |
