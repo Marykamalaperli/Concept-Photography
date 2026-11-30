@@ -1,9 +1,19 @@
-const cacheName = 'concept-offline-v4';
+const cacheName = 'concept-offline-v6';
 const offlinePage = new URL('offline.html', self.registration.scope);
 const offlineFiles = ['theme.js', 'access.css', 'brand-mark.png'].map((path) => new URL(path, self.registration.scope).href);
+const nohemi = new URL('fonts/nohemi/Nohemi-VF-BF6438cc58ad63d.ttf', self.registration.scope).href;
+
+async function updateCache(cache, request) {
+  const response = await fetch(request);
+  if (response.ok) await cache.put(request, response.clone()).catch(() => {});
+  return response;
+}
 
 self.addEventListener('install', (event) => event.waitUntil((async () => {
-  await (await caches.open(cacheName)).addAll([offlinePage.href, ...offlineFiles]);
+  const cache = await caches.open(cacheName);
+  await cache.addAll([offlinePage.href, ...offlineFiles]);
+  // Source-only builds can run before the licensed font has been installed.
+  await updateCache(cache, nohemi).catch(() => {});
 })()));
 self.addEventListener('message', (event) => {
   if (event.data?.type === 'ACTIVATE_UPDATE') event.waitUntil(self.skipWaiting());
@@ -17,8 +27,18 @@ self.addEventListener('activate', (event) => event.waitUntil((async () => {
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
+  if (request.method === 'GET' && request.url === nohemi) {
+    event.respondWith((async () => {
+      const cache = await caches.open(cacheName);
+      return (await cache.match(request)) ?? updateCache(cache, request);
+    })());
+    return;
+  }
   if (request.method === 'GET' && offlineFiles.includes(request.url)) {
-    event.respondWith(fetch(request).catch(async () => (await caches.open(cacheName)).match(request)));
+    event.respondWith((async () => {
+      const cache = await caches.open(cacheName);
+      return updateCache(cache, request).catch(async () => (await cache.match(request)) ?? Response.error());
+    })());
     return;
   }
   if (request.mode !== 'navigate' || !request.url.startsWith(self.registration.scope)) return;

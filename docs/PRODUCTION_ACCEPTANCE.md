@@ -48,7 +48,9 @@ Use a fresh Windows rehearsal checkout, a new SQLite path and synthetic accounts
 
 Development evidence comes from temporary SQLite databases and simulated browser devices. Office networking, scheduled-task behavior on the studio computer, real phones, authorized production import and production cutover are recorded here during acceptance. Follow the exact gates in the [production cutover sequence](PRODUCTION_CUTOVER.md) and the [rollback procedure](PRODUCTION_ROLLBACK.md) for the approved production window.
 
-## RC.3 confidentiality and reports
+## RC.3 branding, confidentiality and reports
+
+- [ ] Install the owner-supplied NOHEMI archive in the checkout before starting the server. Verify the install with `npm.cmd run install:font -- --check`. On the installed sign-in page confirm the Rendered Fonts entry shows Nohemi. Print a synthetic A4 payslip and verify its Indian rupee amounts remain legible. [Font verification](FONT_LICENSES.md)
 
 - [ ] Sign in with an administrator, an employee and a delegated reviewer. Open Employee Insights and replay the office rehearsal with synthetic records. Confirm only administrators can open detailed worksheets, revenue contributions, weekly reports, CSV and confidential observations. Confirm a delegated reviewer can still process an ordinary time correction.
 - [ ] Check an employee’s first and last recorded clock times, correction request, assigned shoot, current activity, breaks, notifications and own payslip. Allow or revoke location permission on both phones. End the shift or cancel automatic return and confirm the browser stops the location watch.

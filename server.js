@@ -1,3 +1,4 @@
+import { nohemiPath, readNohemi } from './lib/nohemi-font.js';
 import { createLocalFiles, fileStoragePath } from './lib/local-files.js';
 import { refreshStudioNotices } from './lib/studio-notices.js';
 import { createHash } from 'node:crypto';
@@ -24,6 +25,9 @@ import { minimizeHistoricalDetails } from './lib/retention.js';
 if (process.platform !== 'win32') process.umask(0o077);
 
 const root = dirname(fileURLToPath(import.meta.url));
+const nohemi = readNohemi();
+const nohemiCSS = nohemi ? readFileSync(resolve(root, 'public/nohemi.css'), 'utf8') : '';
+if (!nohemi) console.warn('NOHEMI is unavailable. Install the supplied archive with npm run install:font and restart the workspace.');
 const database = process.env.DATABASE_PATH || resolve(root, 'data/workforce.sqlite');
 if (database !== ':memory:') mkdirSync(dirname(database), { recursive: true });
 const connection = openStore(new DatabaseSync(database));
@@ -97,8 +101,6 @@ const assets = new Map([
   ['/sign-in-logo.png', ['public/sign-in-logo.png', 'image/png']],
   ['/attendance-policy.js', ['lib/attendance-policy.js', 'text/javascript']],
   ['/studio.webp', ['public/studio.webp', 'image/webp']],
-  ['/inter.woff2', ['node_modules/@fontsource-variable/inter/files/inter-latin-wght-normal.woff2', 'font/woff2']],
-  ['/manrope.woff2', ['node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2', 'font/woff2']],
 ]);
 
 function sendJson(res, status, payload) {
@@ -165,6 +167,16 @@ const handle = async (req, res) => {
       sendJson(res, 200, payload);
       return;
     }
+    if (nohemi && path === nohemiPath && ['GET', 'HEAD'].includes(req.method)) {
+      res.writeHead(200, {
+        'Content-Type': 'font/ttf',
+        'Content-Length': nohemi.length,
+        'Cache-Control': 'private, max-age=31536000, immutable',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+      });
+      res.end(req.method === 'HEAD' ? undefined : nohemi);
+      return;
+    }
     const icon = path.match(/^\/icons\/([a-z0-9-]+)\.svg$/);
     const asset = assets.get(path) || (icon && [`node_modules/lucide-static/icons/${icon[1]}.svg`, 'image/svg+xml']);
     if (!asset || !['GET', 'HEAD'].includes(req.method)) {
@@ -175,15 +187,17 @@ const handle = async (req, res) => {
     const features = [
       /(?:^|;\s*)concept_session=[a-f0-9]{64}(?:;|$)/.test(req.headers.cookie ?? '') && '<meta name="concept-session" content="possible">',
       mobilePush && '<meta name="concept-web-push" content="enabled">',
+      nohemi && `<link rel="preload" href="${nohemiPath}" as="font" type="font/ttf" crossorigin>`,
     ].filter(Boolean).join('\n  ');
     const content = path === '/' ? source.toString('utf8')
       .replace('<!-- ACCESS_HEAD -->', `${features}\n  <link rel="stylesheet" href="./access.css">\n  <script type="module" src="./start-workspace.js"></script>`)
-      .replace('<!-- SIGN_IN -->', () => loginView()) : source;
+      .replace('<!-- SIGN_IN -->', () => loginView()) :
+      path === '/access.css' && nohemiCSS ? source.toString('utf8') + '\n' + nohemiCSS : source;
     res.writeHead(200, {
       'Content-Type': asset[1],
       'Cache-Control': path === '/' ? 'private, no-store' :
         /^(image|font)\//.test(asset[1]) ? 'public, max-age=86400' : 'no-cache',
-      'Content-Security-Policy': "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
+      'Content-Security-Policy': "default-src 'self'; font-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'",
     });
     res.end(req.method === 'HEAD' ? undefined : content);
   } catch (error) {

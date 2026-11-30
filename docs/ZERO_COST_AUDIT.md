@@ -4,7 +4,7 @@
 |---|---|---|---|
 | Node.js and built-in SQLite | HTTP, crypto and local database | Node.js MIT with bundled dependencies under their licenses, SQLite public domain | None |
 | Native browser Geolocation and service worker APIs | GPS checks, installable mobile access, offline screen | Browser platform APIs | None |
-| Inter and Manrope via Fontsource | Self-served type | SIL Open Font License 1.1 | None |
+| Owner-supplied NOHEMI | Locally installed, self-served type | Embedded commercial-use notice and Preview & Print embedding. [Font license](FONT_LICENSES.md) | None |
 | Lucide Static | Self-served icons | ISC | None |
 | esbuild | Builds the optional public launcher | MIT | None |
 | Lighthouse via npm | Development and CI performance audit | Apache-2.0 | None for local use |

@@ -70,7 +70,7 @@ export function createInsightViews(ui) {
       duration(s.overtime), duration(s.shortfall), s.completed, s.pending, money(s.revenuePaise),
       actionButton('Open employee report', 'insight-weekly-person', 'arrow-right', 'secondary', employee_id)]);
     return `<div id="weekly-insight-print" class="operation-stack">
-      <section class="panel"><div class="panel-head"><div><h2>${employeeId ? 'Employee weekly summary' : 'Weekly workforce overview'}</h2>
+      <section class="panel"><div class="panel-head"><div><h2 data-print-exclude>${employeeId ? 'Employee weekly summary' : 'Weekly workforce overview'}</h2>
         <p>${e(batch.week_start)} to ${e(batch.week_end)} · Generated ${day(batch.generated_at)} at ${time(batch.generated_at)} IST</p></div></div>
         <p class="hr-muted">Approved leave, official travel and GPS interruptions are shown separately. Scheduling comparisons use eligible work only.</p>
         ${employeeId ? '' : definition([['Employees', rows.length], ['Required hours', duration(totals.required)],
