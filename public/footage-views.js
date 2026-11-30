@@ -1,3 +1,5 @@
+import { printReport } from './print-report.js';
+
 const statuses = {
   unassigned: 'Needs assignee', assigned: 'Assigned', submitted: 'Awaiting review',
   incident: 'Issue reported', returned: 'Returned', approved: 'Verified',
@@ -75,15 +77,22 @@ export function createFootageViews(ui) {
   function page() {
     const rows = state().footageChecks;
     return `${heading('Footage storage', 'Record where footage was transferred and verify its backup.',
-      manager() ? `<div class="card-actions">${actionButton('Assign storage manager', 'footage-manager', 'user-round', 'secondary')}
-        ${actionButton('Verify past shoots', 'footage-historical', 'archive', 'secondary')}</div>` : '')}
-      <div class="operation-stack">${rows.length ? rows.map(record).join('') : `<section class="panel">${empty('No footage verifications assigned.')}</section>`}</div>`;
+      `<div class="card-actions">${manager() ? actionButton('Assign storage manager', 'footage-manager', 'user-round', 'secondary') +
+        actionButton('Verify past shoots', 'footage-historical', 'archive', 'secondary') : ''}
+        ${rows.length ? actionButton('Print or save PDF', 'print-footage', 'printer', 'secondary') : ''}</div>`)}
+      <div class="operation-stack" id="footage-print">${rows.length ? rows.map(record).join('') : `<section class="panel">${empty('No footage verifications assigned.')}</section>`}</div>`;
   }
 
   return {
     page,
     label: (status) => statuses[status],
     actions: {
+      'print-footage': () => printReport({
+        title: 'Footage storage verification',
+        period: 'All available records',
+        subject: state().footageChecks.length + ' verification records',
+        source: document.querySelector('#footage-print'),
+      }),
       'footage-manager': managerForm,
       'footage-historical': historical,
       'footage-verify': (_button, _value, id) => form(checkById(id)),

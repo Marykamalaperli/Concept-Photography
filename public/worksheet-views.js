@@ -1,3 +1,6 @@
+import { printReport } from './print-report.js';
+
+const reportNames = { day: 'Daily', week: 'Weekly', month: 'Monthly' };
 const labels = { lunch: 'Lunch', personal: 'Personal break', travel: 'Shoot travel' };
 const minute = 60_000;
 const minutes = (elapsed) => Number((elapsed / minute).toFixed(2));
@@ -165,7 +168,12 @@ export function createWorksheetViews(ui) {
 
   const actions = {
     'worksheet-csv': exportCsv,
-    'worksheet-print': () => window.print(),
+    'worksheet-print': () => printReport({
+      title: reportNames[scope().period] + ' employee worksheet',
+      period: report.from === report.to ? report.from : report.from + ' to ' + report.to,
+      subject: report.employee.name,
+      source: document.querySelector('#worksheet-print'),
+    }),
     'worksheet-remark': () => openDialog('Worksheet remark', e(report.employee.name), entryForm('worksheet/remark', `
       <input type="hidden" name="employeeId" value="${report.employee.id}">
       <label class="full">Date<input name="date" type="date" min="${report.from}" max="${report.to}" value="${e(scope().date)}" required></label>

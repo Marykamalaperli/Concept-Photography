@@ -1,4 +1,5 @@
 import { createAuditViews } from './audit-views.js';
+import { printReport } from './print-report.js';
 import { createHelpViews } from './help-views.js';
 import { showInstallStatus, watchWorkspaceUpdates } from './pwa.js';
 import { businessLabels, createScopedViews } from './scoped-views.js';
@@ -823,10 +824,14 @@ function paidFor(taskId) {
   return state.payments.filter((payment) => payment.task_id === taskId).reduce((sum, payment) => sum + payment.amount_paise, 0);
 }
 
+function financePeriod() {
+  return financeMonth.length === 4 ? financeMonth : financeMonth ? new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: zone })
+    .format(Date.parse(`${financeMonth}-01T12:00:00+05:30`)) : 'All time';
+}
+
 function financesPage() {
   const report = financeReport(state, financeMonth, today(), day);
-  const period = financeMonth.length === 4 ? financeMonth : financeMonth ? new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: zone })
-    .format(Date.parse(`${financeMonth}-01T12:00:00+05:30`)) : 'All time';
+  const period = financePeriod();
   const rows = report.shoots.map(({ task, expected, received, pending, cancelled }) => {
     const date = task.payment_due_on;
     return [`<strong>${e(task.title)}</strong><small>${e(task.client_name || 'No client')}</small>`,
@@ -2452,7 +2457,13 @@ document.addEventListener('click', (event) => {
     case 'request-work': requestForm(state.openWork.find((item) => item.id === id)); break;
     case 'record-payment': paymentForm(task()); break;
     case 'payment-due': paymentDueForm(task()); break;
-    case 'print-finance': window.print(); break;
+    case 'print-revenue': revenueViews.print(); break;
+    case 'print-finance': printReport({
+      title: 'Income, expenses and cash profit',
+      period: financePeriod(),
+      subject: 'Indian rupees (INR)',
+      source: main.querySelector('#finance-print'),
+    }); break;
     case 'finance-clear':
       financeMonth = '';
       render();

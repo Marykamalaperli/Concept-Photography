@@ -1,3 +1,5 @@
+import { printReport } from './print-report.js';
+
 export function createRevenueViews(ui) {
   const { state, manager, actor, e, actionButton, heading, entryForm, openDialog, empty, table, today, day, money, duration, chart, moneyTick } = ui;
   let report;
@@ -7,7 +9,8 @@ export function createRevenueViews(ui) {
   function page() {
     const chosen = filters ?? { employeeId: actor().id, date: today(), period: 'month' };
     const allocations = report?.rows.filter((row) => row.amount_paise > 0).slice(0, 6) ?? [];
-    return `${heading('Revenue contribution', 'Allocated from the booked value of completed shoots. Payroll and cash receipts are tracked separately.')}
+    return `${heading('Revenue contribution', 'Allocated from the booked value of completed shoots. Payroll and cash receipts are tracked separately.',
+      report ? actionButton('Print or save PDF', 'print-revenue', 'printer', 'secondary') : '')}
       <div class="operation-stack"><section class="panel report-filters">${entryForm('revenue/report', `
         ${manager() ? `<label class="full">Employee<select name="employeeId">${state().employees.map((person) =>
           `<option value="${person.id}"${person.id === Number(chosen.employeeId) ? ' selected' : ''}>${e(person.name)}</option>`).join('')}</select></label>` : ''}
@@ -15,7 +18,7 @@ export function createRevenueViews(ui) {
         <label>Period<select name="period">${[['day','Daily'],['week','Weekly'],['month','Monthly'],['all','All time']].map(([key,label]) =>
           `<option value="${key}"${chosen.period === key ? ' selected' : ''}>${label}</option>`).join('')}</select></label>
       `, 'Show contribution', false)}</section>
-      ${report ? `<section class="panel"><div class="panel-head"><div><h2>${e(report.employee.name)}</h2>
+      ${report ? `<section class="panel" id="revenue-print"><div class="panel-head"><div><h2>${e(report.employee.name)}</h2>
         <p>${report.from ? e(report.from) + ' to ' + e(report.to) : 'All time'} · ${report.rows.length} completed shoots</p></div></div>
         <dl class="worksheet-totals"><div><dt>Contribution</dt><dd>${money(report.total)}</dd></div>
           <div><dt>Recorded project time</dt><dd>${duration(report.time)}</dd></div>
@@ -55,5 +58,15 @@ export function createRevenueViews(ui) {
       }).join('')}`, 'Save allocations'));
   }
 
-  return { page, load, allocationForm, reset() { report = undefined; filters = undefined; version++; } };
+  function print() {
+    if (!report) return;
+    printReport({
+      title: 'Employee revenue contribution',
+      period: report.from ? report.from + ' to ' + report.to : 'All time',
+      subject: report.employee.name,
+      source: document.querySelector('#revenue-print'),
+    });
+  }
+
+  return { page, load, allocationForm, print, reset() { report = undefined; filters = undefined; version++; } };
 }

@@ -81,6 +81,7 @@ const assets = new Map([
   ['/start-workspace.js', ['public/start-workspace.js', 'text/javascript']],
   ['/access-view.js', ['public/access-view.js', 'text/javascript']],
   ['/mobile-alerts.js', ['public/mobile-alerts.js', 'text/javascript']],
+  ['/print-report.js', ['public/print-report.js', 'text/javascript']],
   ['/pwa.js', ['public/pwa.js', 'text/javascript']],
   ['/push-worker.js', ['public/push-worker.js', 'text/javascript']],
   ['/offline.html', ['public/offline.html', 'text/html']],

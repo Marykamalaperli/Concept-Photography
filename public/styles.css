@@ -696,3 +696,40 @@ dialog:has(.table-wrap){width:min(710px,calc(100% - 24px))}
 .workspace-update .btn,.install-guide .btn{min-height:44px}
 .install-guide .btn{margin-top:12px}
 .install-guide [role=status]:empty{display:none}
+
+#print-document{display:none}
+@media print{
+  @page studio-report{size:A4 portrait;margin:15mm 13mm 17mm;@bottom-center{content:"Page " counter(page) " of " counter(pages);font:9pt system-ui;color:#595b4e}}
+  body:has(#print-document)>:not(#print-document){display:none!important}
+  body:has(#print-document){margin:0;background:#fff;color:#24261d}
+  #print-document{display:block;page:studio-report;color-scheme:light;font:9pt/1.4 Inter,system-ui,sans-serif}
+  .print-header{display:grid;grid-template-columns:44px minmax(0,1fr) auto;align-items:start;gap:11px;padding-bottom:12px;margin-bottom:15px;border-bottom:2px solid #777448;break-after:avoid}
+  .print-brand{font-size:9pt;font-weight:750;letter-spacing:.06em;text-transform:uppercase;color:#595b4e}
+  .print-header h1{font:740 19pt/1.12 Manrope,system-ui,sans-serif;margin:3px 0}
+  .print-scope,.print-generated{font-size:8pt;color:#4f5145}
+  .print-generated{max-width:34mm;text-align:right}
+  .print-content :is(.stack,.operation-stack,.dashboard-grid,.hr-two,.hr-attendance-layout){display:block;margin:0}
+  .print-content :is(.panel,.hr-panel){box-shadow:none;border:0;padding:0;background:#fff;margin:0 0 12px;break-inside:auto}
+  .print-content :is(.panel-head,.hr-panel-head){background:none;border:0;padding:0;margin:0 0 6px;break-after:avoid}
+  .print-content .hr-panel-body{padding:0}
+  .print-content h2{font-size:12pt;margin:0 0 4px;break-after:avoid}
+  .print-content h3{font-size:10pt;break-after:avoid;margin:9px 0 4px}
+  .print-content :is(.table-wrap,.finance-table){overflow:visible}
+  .print-content table{width:100%;min-width:0;border-collapse:collapse;table-layout:auto;margin:0 0 7px}
+  .print-content thead{display:table-header-group}
+  .print-content tr{break-inside:avoid}
+  .print-content :is(th,td){font:inherit;vertical-align:top;padding:4px 5px;white-space:normal;overflow-wrap:anywhere}
+  .print-content th{font-weight:740;background:#edeee7;print-color-adjust:exact;color:#383c2c;text-transform:none}
+  .print-content th,.print-content td{border-bottom:1px solid #d4d6cb}
+  .print-content .print-amount{text-align:end;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .print-content :is(.stats,.worksheet-totals){margin:0 0 13px;break-inside:avoid}
+  .print-content .stats{grid-template-columns:repeat(4,minmax(0,1fr))}
+  .print-content .stat{padding:7px;overflow-wrap:anywhere}
+  .print-content .stat-value{font-size:12pt}
+  .print-content .worksheet-totals dd{font-size:11pt}
+  .print-content .comparison-chart{break-inside:avoid;print-color-adjust:exact}
+  .print-content .finance-analysis,.print-content .finance-breakdowns{grid-template-columns:1fr 1fr;gap:11px}
+  .print-content .operation-row{padding-bottom:8px;border-bottom:1px solid #d4d6cb;break-inside:avoid}
+  .print-content :is(button,.chart-values,.empty[data-print-exclude]){display:none!important}
+  .print-content .tag{color:#24261d;background:transparent;border:1px solid #a5a899;white-space:normal;font-size:8pt}
+}
