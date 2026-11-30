@@ -13,7 +13,7 @@ New-Item -ItemType Directory -Path C:\ConceptOffice -Force
 Set-Location C:\ConceptOffice
 git clone https://github.com/Marykamalaperli/Concept-Photography.git workspace
 Set-Location .\workspace
-git checkout --detach v1.0.0-rc.2
+git checkout --detach v1.0.0-rc.3
 Set-ExecutionPolicy -Scope Process RemoteSigned
 .\scripts\install.ps1
 notepad .env

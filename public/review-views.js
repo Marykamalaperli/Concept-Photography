@@ -49,7 +49,8 @@ export function createReviewViews(ui) {
     const required = state === 'rejected' || state === 'return' || state === 'returned' || kind === 'shift';
     openDialog(labels[state] + ' request', '', entryForm(path, `
       <input type="hidden" name="${idField}" value="${id}"><input type="hidden" name="${actionField}" value="${state}">
-      ${kind === 'request' ? '' : `<label class="full">Review note<textarea name="note" rows="3" maxlength="600"${required ? ' required' : ''}></textarea></label>`}`,
+      ${kind === 'request' ? '' : `<label class="full">${kind === 'shift' ? 'Internal shift review note' : 'Review note'}<textarea name="note" rows="3" maxlength="600"${required ? ' required' : ''}></textarea></label>`}
+      ${kind === 'shift' ? '<label class="full">Feedback to share with the employee (optional)<textarea name="feedback" rows="3" maxlength="800"></textarea></label>' : ''}`,
     labels[state]));
   }
 

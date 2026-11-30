@@ -91,3 +91,13 @@ The **Receipt growth** panel compares recorded cash receipts with the prior mont
 ## Optional mobile work updates
 
 Enable mobile alerts on a supported device to receive 30-minute scheduled-start reminders. Turn on work updates separately on that same device for actionable task, approval, lunch, footage and shift alerts. The studio still receives its in-app notices when Web Push is disabled. Web Push uses the device browser’s delivery service and needs an internet connection. Project names, client details and employee notes stay in the signed-in workspace for work-update alerts.
+
+## Confidential employee insights
+
+Open **Employee Insights** to load an employee’s daily, weekly or monthly worksheet. Use the Employee directory to open a specific person. The live report recalculates historical days from dated work policies and approved records. Task comparisons use eligible work. Leave, authorized travel and GPS interruptions provide context outside those comparisons.
+
+The office server checks for due reports every minute. Its default time is 00:15 IST on the configured weekly day off. Change the time from **Weekly reports**. The first report covers seven calendar dates and later reports begin after the previous close. A policy change to the weekly day off can shorten or extend one interval. Monthly totals close at the same configured time on the first of the next month. Snapshots reflect records available when they were prepared and use the reporting cutoff for timed intervals. Use the live worksheet for later corrections. The scheduler resumes from its saved cursor after a restart, processing one reporting date per background cycle when catching up.
+
+Choose **Entire workforce** for the weekly overview or select one employee for the detailed report. **Print weekly report** produces the A4 print view, which the browser can save as PDF. **Export weekly CSV** downloads the selected scope. Record confidential observations, evaluations and follow-up from **Confidential notes**. For ordinary report commentary use **Add remark** on a worksheet. Use the separately labelled employee-visible feedback field to send a message from shift review.
+
+[Office acceptance](PRODUCTION_ACCEPTANCE.md)

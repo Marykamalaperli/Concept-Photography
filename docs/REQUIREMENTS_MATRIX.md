@@ -213,3 +213,17 @@ All frontend verification uses a temporary SQLite rehearsal. The redesign starts
 | Keyboard and responsive design | Chromium focus, reflow, touch and reduced-motion checks, plus Axe across both appearances. Screen readers and physical touch checks belong to office acceptance. |
 | Optional scope | Unified search and additional favorites, ordering and density preferences were deferred. |
 | Candidate identity | [Exact release tag](https://github.com/Marykamalaperli/Concept-Photography/tree/v1.0.0-rc.2) and [verification](UX_RELEASE_VERIFICATION.md). |
+
+## Confidential administrator analytics
+
+| Requirement | Implementation and verification |
+| --- | --- |
+| Employee data minimization | Staff snapshots contain basic daily in and out times, a live assigned geofence, current verification status, active task and break controls, and operational records needed for assignments and corrections. |
+| Administrator access | Employee Insights, full worksheets, allocations, detailed GPS history, shift analysis and management notes require a live administrator session. Delegated review access continues to cover ordinary leave and time corrections. |
+| Calculations | The shared work-hours, attendance policy, performance and revenue services calculate daily, weekly and monthly measures. Historical comparisons keep leave, travel and GPS uncertainty separate from task evaluation. |
+| Scheduled preparation | SQLite persists the reporting cursor, weekly summaries, and monthly rollups. Synthetic tests cover IST cutoffs, historical policy, restart recovery, archive scope and duplicate prevention. |
+| Private observations | A separate administrative record provides category, follow-up, review dates, edit conflict detection and an audit trail. Notes and internal shift-review text are excluded from exports. |
+| A4 and CSV | Admin report views export branded A4 print/PDF. The weekly CSV endpoint rechecks the account and returns private, no-store data. Existing personal payslips remain available to their owners. |
+| Physical monitoring | Test check-in, auto-return opt-out and the end of location monitoring on Android and iPhone during office acceptance. |
+
+[Candidate](https://github.com/Marykamalaperli/Concept-Photography/tree/v1.0.0-rc.3) · [Security audit](SECURITY_AUDIT.md#confidential-employee-insights)

@@ -2,9 +2,9 @@ import { installGuidance } from './pwa.js';
 
 const steps = [
   ['Profile and password', 'Open My profile from the header. Set your password when asked and add a profile photo if useful.', 'profile', 'Open my profile'],
-  ['Attendance and location', 'Choose the office or your assigned shoot before checking in. Allow location when the clock asks. GPS can pause when your phone locks or the browser suspends the workspace.', 'attendance', 'Open attendance'],
+  ['Attendance and location', 'Choose the office or your assigned shoot and allow location when the clock asks. The workspace records attendance times and GPS verification during check-in and automatic site return. GPS can pause when your phone locks or the browser suspends the workspace.', 'attendance', 'Open attendance'],
   ['Assignments and daily schedules', 'Use My Dashboard for the time clock and today’s priorities. Check My Schedule for shoot locations. Acknowledge work from Tasks and submit your plan from Daily plans.', 'schedule', 'Open my schedule'],
-  ['Working hours and breaks', 'Use Start lunch, Personal break or Shoot travel from the time clock. Choose End shift when work is done. Use Worksheets to review your recorded hours.', 'worksheet', 'Open worksheets'],
+  ['Working hours and breaks', 'Use Start lunch, Personal break or Shoot travel from the time clock. Choose End shift when work is done. Review your clock times and request corrections in Attendance.', 'attendance', 'Open attendance'],
   ['Reminders and installation', 'Choose how this device receives reminders in Notifications. On Android, use the browser’s install option. On iPhone, use Safari’s Share menu and Add to Home Screen.', 'notifications', 'Open notifications'],
   ['Offline work and privacy', 'Updates saved offline stay encrypted for your signed-in account on this device. Return online to sync them. Location verification runs when the workspace can obtain a reading. Review a location gap with the studio admin if needed.', 'work-log', 'Open work log'],
 ];

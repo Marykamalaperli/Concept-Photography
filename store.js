@@ -13,6 +13,7 @@ import { installRevenueSchema } from './lib/revenue.js';
 import { installFootageSchema } from './lib/footage-schema.js';
 import { installLocalFilesSchema } from './lib/local-files-schema.js';
 import { installGeofenceSchema } from './lib/geofence-schema.js';
+import { installInsightsSchema } from './lib/insights-schema.js';
 import { installHoursSchema } from './lib/hours-schema.js';
 
 export function openStore(db) {
@@ -366,5 +367,6 @@ export function openStore(db) {
   if (db.prepare('PRAGMA user_version').get().user_version < 25) installBusinessSettings(db);
   if (db.prepare('PRAGMA user_version').get().user_version < 26) installOfflineWork(db);
   if (db.prepare('PRAGMA user_version').get().user_version < 27) installRetentionPolicies(db);
+  if (db.prepare('PRAGMA user_version').get().user_version < 28) installInsightsSchema(db);
   return db;
 }

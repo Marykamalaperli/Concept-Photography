@@ -766,3 +766,21 @@ main :where(h1,h2,h3,a,button,input,select,textarea,summary):focus-visible{scrol
   :focus-visible,.sidebar :focus-visible{outline-color:Highlight}
   .nav-link[aria-current="page"]{border:1px solid Highlight}
 }
+
+.clock-current{font:730 clamp(24px,4vw,38px)/1.1 Manrope,system-ui,sans-serif;letter-spacing:-.025em}
+.employee-shortcuts{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,175px),1fr));gap:6px 12px;margin:0;padding:0;list-style:none}
+.employee-shortcuts .text-link{min-height:44px}
+.insight-tabs{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:18px}
+.insight-tabs button{min-height:44px;border-color:var(--control)}
+.insight-tabs [aria-pressed=true]{background:var(--sand);color:var(--ink);border-color:var(--accent)}
+.insight-archive-dates{margin-top:12px}
+.insight-archive-dates summary{cursor:pointer;color:var(--accent);font-weight:650}
+.management-note{align-items:flex-start}
+.management-note .hr-message{white-space:pre-wrap;overflow-wrap:anywhere}
+@media(max-width:600px){
+  .insight-tabs>*{flex:1 1 auto}
+  .management-note{flex-wrap:wrap}
+}
+@media print{
+  [data-print-exclude],.private-management-notes,#dialog:has([data-form="employee-insights/notes/save"]){display:none!important}
+}

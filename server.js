@@ -82,6 +82,7 @@ const assets = new Map([
   ['/access-view.js', ['public/access-view.js', 'text/javascript']],
   ['/mobile-alerts.js', ['public/mobile-alerts.js', 'text/javascript']],
   ['/print-report.js', ['public/print-report.js', 'text/javascript']],
+  ['/insight-views.js', ['public/insight-views.js', 'text/javascript']],
   ['/notification-views.js', ['public/notification-views.js', 'text/javascript']],
   ['/pwa.js', ['public/pwa.js', 'text/javascript']],
   ['/push-worker.js', ['public/push-worker.js', 'text/javascript']],
@@ -156,6 +157,7 @@ const handle = async (req, res) => {
         req.clientAddress = forwarded;
       }
       const payload = await api(req, res, path);
+      if (res.writableEnded) return;
       if (path === '/api/state' && req.method === 'GET') {
         await sendState(req, res, payload);
         return;
@@ -222,6 +224,7 @@ const timers = [
     await refreshAttendanceGaps(db);
     await mobilePush?.dispatch(db);
   }, 'Could not refresh work reminders.'),
+  schedule(60_000, () => api.prepareWeekly(), 'Could not prepare employee reports.'),
   schedule(60 * 60_000, async () => {
     await files?.prune();
     await minimizeHistoricalDetails(db);

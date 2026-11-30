@@ -25,6 +25,7 @@ export function createNotificationViews({ actionButton, e, empty, heading, tag, 
     const action = notice.title === 'Task finishes soon' && change ?
       actionButton('Request time extension', 'task-change', 'clock-3', 'secondary', task.id) :
       task ? actionButton('View task', 'details', 'arrow-right', 'secondary', task.id) :
+        notice.title === 'Weekly employee reports ready' && routes.weekly ? viewLink(...routes.weekly) :
         routes[group] ? viewLink(...routes[group]) : '';
     return `<article class="notice-row notification-card" data-unread="${!notice.read_at}">
       ${tile(symbol, urgent ? 'peach' : 'sand')}<div class="notification-content">
