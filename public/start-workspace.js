@@ -1,4 +1,7 @@
 import { togglePassword, workspaceRequest } from './access-view.js';
+import { prepareInstallGuidance } from './pwa.js';
+
+prepareInstallGuidance();
 
 const existingSession = Boolean(document.querySelector('meta[name="concept-session"]'));
 const appUrl = new URL('./app.js', document.baseURI);

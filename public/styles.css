@@ -691,3 +691,8 @@ dialog:has(.table-wrap){width:min(710px,calc(100% - 24px))}
 .agenda-archive summary{padding:12px 0;color:var(--accent);font-size:13px;font-weight:650;cursor:pointer}
 
 .dialog-inner .appearance-control{margin-bottom:16px}
+.signed-out .workspace-update,.workspace-update[hidden]{display:none}
+.workspace-update{display:flex;align-items:center;justify-content:space-between;gap:6px 14px;flex-wrap:wrap;padding:7px clamp(12px,3vw,32px);background:var(--sand);color:var(--ink);border-bottom:1px solid var(--stroke)}
+.workspace-update .btn,.install-guide .btn{min-height:44px}
+.install-guide .btn{margin-top:12px}
+.install-guide [role=status]:empty{display:none}
