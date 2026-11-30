@@ -1,8 +1,9 @@
-const cacheName = 'concept-offline-v2';
+const cacheName = 'concept-offline-v3';
 const offlinePage = new URL('offline.html', self.registration.scope);
+const offlineFiles = ['theme.js', 'access.css'].map((path) => new URL(path, self.registration.scope).href);
 
 self.addEventListener('install', (event) => event.waitUntil((async () => {
-  await (await caches.open(cacheName)).add(offlinePage.href);
+  await (await caches.open(cacheName)).addAll([offlinePage.href, ...offlineFiles]);
   await self.skipWaiting();
 })()));
 self.addEventListener('activate', (event) => event.waitUntil((async () => {
@@ -14,6 +15,10 @@ self.addEventListener('activate', (event) => event.waitUntil((async () => {
 
 self.addEventListener('fetch', (event) => {
   const request = event.request;
+  if (request.method === 'GET' && offlineFiles.includes(request.url)) {
+    event.respondWith(fetch(request).catch(async () => (await caches.open(cacheName)).match(request)));
+    return;
+  }
   if (request.mode !== 'navigate' || !request.url.startsWith(self.registration.scope)) return;
   event.respondWith(fetch(request).catch(async () => (await caches.match(offlinePage.href)) ??
     new Response('The workspace is offline.', { status: 503 })));
