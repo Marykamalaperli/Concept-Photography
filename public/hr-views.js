@@ -414,7 +414,7 @@ export function createHrViews(ui) {
     </dl>`;
   }
 
-  function dashboard() {
+  function dashboard(guideIntro = '') {
     const now = Date.now();
     const upcoming = state().tasks.filter((task) => task.category === 'Photo shoot' && bookingState(task) === 'booked' &&
       task.start_at + task.estimate * 60_000 > now).sort((a, b) => a.start_at - b.start_at);
@@ -434,6 +434,7 @@ export function createHrViews(ui) {
       viewLink('task-board', 'Open tasks'), 'employee-shoots') :
         panel('Upcoming shoots', shootRows(upcoming.slice(0, 4)), viewLink('shoot-calendar', 'Calendar'), 'employee-shoots');
     return `${heading('My Dashboard', e(actor().name) + ' · ' + e(actor().role), '', dayLabel(today()) + ' · IST')}
+      ${guideIntro}
       <div class="hr-dashboard employee-dashboard">
         ${clockCard()}
         ${panel('Work priorities', todayActions(tasks, now), viewLink('daily-plans', 'Daily plans'), 'employee-priorities')}

@@ -73,6 +73,7 @@ const assets = new Map([
   ['/worksheet-views.js', ['public/worksheet-views.js', 'text/javascript']],
   ['/operations-views.js', ['public/operations-views.js', 'text/javascript']],
   ['/hr-views.js', ['public/hr-views.js', 'text/javascript']],
+  ['/help-views.js', ['public/help-views.js', 'text/javascript']],
   ['/work-hours.js', ['lib/work-hours.js', 'text/javascript']],
   ['/hr-policy.js', ['lib/hr-policy.js', 'text/javascript']],
   ['/app.js', ['public/app.js', 'text/javascript']],
