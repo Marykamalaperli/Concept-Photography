@@ -441,6 +441,19 @@ table .tag{white-space:nowrap}
 .balance-list.duty-list,.studio-cash .balance-list{gap:8px}
 
 .employee-dashboard{grid-template-columns:repeat(4,minmax(0,1fr))}
+.guide-banner{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin-bottom:16px;border-inline-start:3px solid var(--accent)}
+.guide-banner h2,.guide-step h2,.guide-resources h2{font-size:18px}
+.guide-banner p,.guide-step p,.guide-resources p{color:var(--muted);line-height:1.6;margin-top:5px}
+.guide-banner .card-actions,.guide-step .card-actions{align-items:center}
+.guide-step .card-actions{margin-top:16px}
+.guide-step p{max-width:65ch}
+.guide-step p.guide-counter{font-size:12px;font-weight:700;margin:0 0 5px}
+.guide-banner :is(a,.btn),.guide-step :is(a,.btn),.guide-resources :is(a,.btn){display:inline-flex;align-items:center;min-height:44px}
+.guide-step>div:not(.card-actions){margin-top:8px}
+.guide-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr));gap:16px;margin-top:14px}
+.guide-grid article{background:var(--paper);border:1px solid var(--stroke);border-radius:var(--radius);padding:14px}
+.guide-grid h3{font-size:15px}
+.guide-grid .btn{margin-top:8px}
 .employee-dashboard .hr-clock{grid-column:span 2}
 .employee-priorities,.employee-shoots,.employee-tasks{grid-column:span 2}
 .employee-dashboard .hr-clock .hr-panel-head{background:var(--warm)}

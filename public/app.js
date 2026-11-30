@@ -1,4 +1,5 @@
 import { createAuditViews } from './audit-views.js';
+import { createHelpViews } from './help-views.js';
 import { businessLabels, createScopedViews } from './scoped-views.js';
 import { hasSavedDeparture, offlineWorkForms, prepareDepartureStorage } from './offline-queue.js';
 import {
@@ -54,6 +55,7 @@ const adminNav = [
   ['notifications', 'Notifications', 'bell'],
   ['audit-history', 'Audit history', 'list'],
   ['settings', 'Settings', 'settings'],
+  ['help', 'Help', 'circle-help'],
 ];
 const employeeNav = [
   ['dashboard', 'Dashboard', 'layout-dashboard'],
@@ -72,6 +74,7 @@ const employeeNav = [
   ['payroll', 'Payslips', 'receipt'],
   ['announcements', 'Announcements', 'megaphone'],
   ['notifications', 'Notifications', 'bell'],
+  ['help', 'Help', 'circle-help'],
 ];
 const navGroups = [
   ['Overview', ['dashboard', 'notifications']],
@@ -80,6 +83,7 @@ const navGroups = [
   ['Studio operations', ['projects', 'clients', 'scoped-work', 'footage', 'approvals', 'reviews']],
   ['Finance', ['finances', 'revenue']],
   ['Administration', ['announcements', 'settings', 'audit-history']],
+  ['Support', ['help']],
 ];
 const categories = {
   'Photo shoot': ['camera', 'peach'],
@@ -394,7 +398,7 @@ function mapLink(site, named = false) {
 }
 
 function dashboard() {
-  if (!manager()) return hrViews.dashboard();
+  if (!manager()) return hrViews.dashboard(helpViews.banner());
   const now = Date.now();
   const date = today();
   const month = date.slice(0, 7);
@@ -1060,6 +1064,8 @@ function notificationsPage() {
     </section></div>${deviceChecks(mobile)}</div>`;
 }
 
+const helpViews = createHelpViews({ actor, manager, heading, viewLink, actionButton, render });
+
 const operationsViews = createOperationsViews({
   actor, state: () => state, manager, e, actionButton, heading, openDialog, entryForm, empty, applyAction, time, today, employee,
 });
@@ -1130,6 +1136,7 @@ function settingsPage() {
 }
 
 const pages = {
+  help: helpViews.page,
   dashboard, 'daily-plans': operationsViews.plansPage, footage: footageViews.page, revenue: revenueViews.page, projects: projectViews.page, worksheet: worksheetViews.page, reviews: reviewViews.page, settings: settingsPage, 'audit-history': auditViews.page, 'scoped-work': scopedViews.page, team: teamPage, schedule: schedulePage, 'shoot-calendar': () => hrViews.shootCalendar(),
   'task-board': () => hrViews.taskBoard(), 'work-log': () => hrViews.workLog(), leave: () => hrViews.leave(), payroll: () => hrViews.payroll(),
   announcements: () => hrViews.announcements(), clients: clientsPage, approvals: approvalsPage,
@@ -2223,6 +2230,10 @@ document.addEventListener('click', (event) => {
   const id = Number(button.dataset.id);
   const task = () => state.tasks.find((item) => item.id === id);
   if (snapshot === undefined && !['menu', 'sign-out', 'retry-dashboard'].includes(action)) return;
+  if (['guide-start', 'guide-back', 'guide-next', 'guide-skip'].includes(action)) {
+    helpViews.action(action);
+    return;
+  }
   if (Object.hasOwn(reviewViews.actions, action)) {
     reviewViews.actions[action](button, value, id);
     return;
