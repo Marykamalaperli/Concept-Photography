@@ -72,3 +72,13 @@ The downloadable design evidence opens with `DESIGN_REVIEW.html` and contains th
 | Finance, worksheet and revenue | Repetitive rows for trends and large detail blocks | Scaled comparisons, exact-value tables and independent reporting sections |
 
 The intermediate captures showed cramped break controls and a large full-width location panel. The next visual pass spaced the break buttons, grouped GPS feedback, reduced the location panel to a concise horizontal section, and separated the notification inbox from device settings. [Development and verification report](FINAL_DEVELOPMENT_REPORT.md)
+
+## Appearance, guidance and paper reports
+
+- Light keeps the warm paper and olive Studio Ledger palette. Dark uses charcoal and olive panels with brass focus and action colors. Shared tokens control text, surfaces, borders, charts and semantic states. System default follows the device setting until the user selects a fixed appearance.
+- Optional setup uses the same panels and action spacing as employee views. Help keeps onboarding and phone installation guidance available from the sidebar. Write instructions for the step the employee can take and disclose location interruptions where they apply.
+- The notification feed uses stable operational categories, text labels for state and contextual actions. It uses the same alert and action colors as the rest of the workspace.
+- The mobile navigation drawer contains keyboard focus until it closes. Active links retain their visible label and state. Narrow clock and guide actions have touch targets of at least 44 px. Focus indicators retain visibility in forced-colors mode.
+- Branded reports print on A4 with the Concept mark, reporting period, IST generation time, repeated table headings and page numbering in supported browsers. Finance numbers use aligned Indian currency and worksheet columns split over companion tables.
+
+[Theme and mobile verification](UX_RELEASE_VERIFICATION.md)

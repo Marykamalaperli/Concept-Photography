@@ -27,6 +27,8 @@ const sidebar = document.querySelector('#sidebar');
 const topbar = document.querySelector('#topbar');
 const mobileDock = document.querySelector('#mobile-dock');
 const mobileScrim = document.querySelector('.mobile-scrim');
+const skipLink = document.querySelector('.skip-link');
+const updateBanner = document.querySelector('#workspace-update');
 const compactScreen = matchMedia('(max-width: 780px)');
 const dialog = document.querySelector('#dialog');
 const toast = document.querySelector('#toast');
@@ -115,6 +117,8 @@ let scheduleLimit = 16;
 let mobileMenu = false;
 let menuTrigger;
 let pending = false;
+let mutationTrigger;
+let dialogOpener;
 let loading = false;
 let initialLoadError = false;
 let refreshVersion = 0;
@@ -243,7 +247,12 @@ function syncMobileMenu() {
   const open = compactScreen.matches && mobileMenu;
   document.body.classList.toggle('mobile-menu-open', open);
   sidebar.classList.toggle('open', open);
-  main.inert = open;
+  for (const element of [main, topbar, updateBanner, skipLink]) element.inert = open;
+  sidebar.setAttribute('role', open ? 'dialog' : 'complementary');
+  for (const [attribute, value] of [['aria-modal', 'true'], ['aria-label', 'Workspace navigation']]) {
+    if (open) sidebar.setAttribute(attribute, value);
+    else sidebar.removeAttribute(attribute);
+  }
   mobileScrim.hidden = !open;
   document.querySelectorAll('[data-nav-toggle]').forEach((item) => item.setAttribute('aria-expanded', String(open)));
   return open;
@@ -261,8 +270,11 @@ compactScreen.addEventListener('change', () => {
   mobileMenu = false;
   syncMobileMenu();
 });
+mobileScrim.addEventListener('click', () => setMobileMenu(false));
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape' && mobileMenu && !dialog.open) setMobileMenu(false);
+  if (!mobileMenu || dialog.open) return;
+  if (event.key === 'Escape') setMobileMenu(false);
+  else keepFocusInside(event, sidebar);
 });
 
 const chromeMarkup = new WeakMap();
@@ -293,6 +305,7 @@ function renderChrome() {
       ${icon(symbol)}<span>${label}</span>${count ? `<span class="nav-count">${count}</span>` : ''}</a>`;
   };
   updateChrome(sidebar, `
+    <button class="icon-button sidebar-close" type="button" aria-label="Close navigation" data-action="menu">${icon('x')}</button>
     <a class="brand" href="#dashboard" aria-label="Concept Photography dashboard">
       <img class="brand-mark" src="./brand-mark.png" width="34" height="34" alt=""><span><strong>Concept</strong><small>Photography</small></span>
     </a>
@@ -1359,13 +1372,15 @@ function openDialog(title, subtitle, body) {
     <div><h2 id="dialog-title">${title}</h2>${subtitle ? `<p>${subtitle}</p>` : ''}</div>
     <button type="button" class="icon-button" aria-label="Close dialog" data-action="close">${icon('x')}</button>
   </div>${body}</div>`;
-  if (!wasOpen) dialog.showModal();
-  else (previous && dialog.querySelector(`[data-action="${CSS.escape(previous)}"]`) || dialog.querySelector('[data-action="close"]')).focus();
+  if (!wasOpen) {
+    dialogOpener = mutationTrigger ?? document.activeElement;
+    dialog.showModal();
+  } else (previous && dialog.querySelector(`[data-action="${CSS.escape(previous)}"]`) || dialog.querySelector('[data-action="close"]')).focus();
 }
 
-dialog.addEventListener('keydown', (event) => {
+function keepFocusInside(event, container) {
   if (event.key !== 'Tab') return;
-  const items = [...dialog.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]')]
+  const items = [...container.querySelectorAll('button, a[href], input, select, textarea, summary, [tabindex]')]
     .filter((item) => !item.disabled && item.tabIndex >= 0 && item.getClientRects().length);
   const index = items.indexOf(document.activeElement);
   const target = event.shiftKey && index <= 0 ? items.at(-1) :
@@ -1374,6 +1389,19 @@ dialog.addEventListener('keydown', (event) => {
     event.preventDefault();
     target.focus();
   }
+}
+
+dialog.addEventListener('keydown', (event) => keepFocusInside(event, dialog));
+dialog.addEventListener('close', () => {
+  if (dialog.open) return;
+  const opener = dialogOpener;
+  dialogOpener = undefined;
+  if (!opener) return;
+  requestAnimationFrame(() => {
+    const focus = document.activeElement;
+    if (!dialog.open && opener.isConnected && !opener.disabled &&
+        (focus === document.body || dialog.contains(focus))) opener.focus();
+  });
 });
 
 function entryForm(kind, fields, label, cancel = true) {
@@ -2049,6 +2077,7 @@ navigator.permissions?.query({ name: 'geolocation' }).then((permission) => {
 async function mutate(button, callback) {
   if (pending) return;
   pending = true;
+  mutationTrigger = button;
   const controls = button.closest('dialog, .card-actions, .hr-clock-buttons')?.querySelectorAll('button:not(:disabled, [data-action="close"])') ?? [button];
   const form = button.closest('form');
   form?.setAttribute('aria-busy', 'true');
@@ -2059,6 +2088,7 @@ async function mutate(button, callback) {
     showToast(error.message);
   } finally {
     pending = false;
+    mutationTrigger = undefined;
     controls.forEach((control) => { control.disabled = false; });
     form?.removeAttribute('aria-busy');
     updateTracking();
@@ -2359,7 +2389,7 @@ document.addEventListener('click', (event) => {
       workQueueDialog();
       break;
     case 'discard-work':
-      if (confirm('Discard this saved update from the device?')) {
+      if (confirm('Discard this saved update? Its pending changes will be lost from this device.')) {
         offlineStorage?.work.remove(value);
         render();
         workQueueDialog();

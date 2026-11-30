@@ -748,3 +748,21 @@ dialog:has(.table-wrap){width:min(710px,calc(100% - 24px))}
   .notification-filters{flex-direction:column}
   .notification-filters>div{flex-basis:auto}
 }
+
+.sidebar-close{display:none}
+html:has(body:not(.signed-out)){scroll-padding-block-start:78px}
+main :where(h1,h2,h3,a,button,input,select,textarea,summary):focus-visible{scroll-margin-block:6px}
+.page-head h1{font-size:2rem}
+.nav-link,.form-grid label,.btn{font-size:.8125rem}
+@media(max-width:780px){
+  html:has(body:not(.signed-out)){scroll-padding-block:calc(70px + env(safe-area-inset-top)) calc(66px + env(safe-area-inset-bottom))}
+  .sidebar-close{display:grid;align-self:flex-end;min-width:44px;min-height:44px;margin:0 0 8px;background:transparent;border-color:#94977c;color:var(--night-ink)}
+  .sidebar-close:hover,.sidebar-close:active{background:#393d29}
+  .page-head h1{font-size:1.6875rem}
+  .hr-clock .hr-text-button,.worksheet-clock-actions .btn{min-height:44px;min-block-size:44px}
+  .worksheet-clock-actions .btn{white-space:normal}
+}
+@media(forced-colors:active){
+  :focus-visible,.sidebar :focus-visible{outline-color:Highlight}
+  .nav-link[aria-current="page"]{border:1px solid Highlight}
+}

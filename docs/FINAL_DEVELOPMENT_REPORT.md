@@ -77,3 +77,7 @@ The office operator controls filesystem ACLs, TLS, device access and protected b
 Run `npm run demo` to review both portals with temporary credentials and synthetic records. The office team can then check Windows startup and recovery, trusted HTTPS, LAN and remote access, Android and iPhone GPS behavior, mobile reminders, an authorized import, financial reconciliation, backups, and rollback. Production cutover requires acceptance by the studio owner.
 
 [Installation](INSTALLATION.md) · [Acceptance checklist](PRODUCTION_ACCEPTANCE.md) · [Migration](MIGRATION.md)
+
+## Optional user experience release candidate
+
+The optional release adds workspace appearance, an employee setup guide, phone installation and update controls, branded reports, notification filters, and focused keyboard and mobile accessibility improvements. It uses the existing Node.js and SQLite workspace. The release tag pins the code for the next Windows rehearsal. [Release notes](RELEASE_NOTES.md) · [Release verification](UX_RELEASE_VERIFICATION.md) · [Office acceptance](PRODUCTION_ACCEPTANCE.md)
