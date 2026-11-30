@@ -13,16 +13,17 @@
     main{max-width:35rem;margin:auto;background:var(--white);border:1px solid var(--stroke);border-top:3px solid var(--accent);padding:clamp(20px,5vw,40px);border-radius:0 0 6px 6px}
     h1{font-size:clamp(25px,4vw,36px);line-height:1.12;margin:8px 0 16px;letter-spacing:-.025em}
     p{color:var(--muted)}
-    .brand-name{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;margin:0}
+    .brand-name{display:flex;align-items:center;gap:8px;font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.1em;margin:0}
     a{display:inline-flex;align-items:center;min-height:44px;margin-top:10px;color:var(--action-ink);background:var(--accent);padding:8px 12px;border-radius:6px}
     a:focus-visible{outline:2px solid var(--focus);outline-offset:3px}
   </style>
 </head>
 <body>
   <main>
-    <p class="brand-name">Concept Photography</p>
+    <p class="brand-name"><img src="./brand-mark.png" width="32" height="32" alt="">Concept Photography</p>
     <h1>Workspace offline</h1>
     <p>Reconnect to use attendance, schedules, and studio records.</p>
+    <p>Work already saved offline will sync when you return to the workspace with the same account.</p>
     <a href="/">Try the workspace again</a>
   </main>
 </body>

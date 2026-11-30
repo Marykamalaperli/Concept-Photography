@@ -1,5 +1,6 @@
 import { createAuditViews } from './audit-views.js';
 import { createHelpViews } from './help-views.js';
+import { showInstallStatus, watchWorkspaceUpdates } from './pwa.js';
 import { businessLabels, createScopedViews } from './scoped-views.js';
 import { hasSavedDeparture, offlineWorkForms, prepareDepartureStorage } from './offline-queue.js';
 import {
@@ -1159,6 +1160,7 @@ function render() {
     return;
   }
   main.innerHTML = workQueueBanner() + pages[page]();
+  if (page === 'help') showInstallStatus();
   if (page === 'notifications') prepareMobileAlerts();
   if (dialog.open && dialog.dataset.taskId) {
     const task = state.tasks.find((item) => item.id === Number(dialog.dataset.taskId));
@@ -2184,6 +2186,7 @@ function connectivityChanged() {
   const label = document.querySelector('.connection-status');
   if (label) label.hidden = navigator.onLine;
   if (navigator.onLine) {
+    if (actor()) showToast('Connection restored. Saved work will sync.');
     if (!actor()) finishDeferredSignOut();
     prepareOfflineDeparture();
     syncSavedWork();
@@ -2895,7 +2898,15 @@ export function startWorkspace({ restore } = {}) {
     loginPage();
     finishDeferredSignOut();
   } else if (restore) loadSession();
-  navigator.serviceWorker?.register('/push-worker.js').catch(() => {});
+  const changedForms = new WeakSet();
+  document.addEventListener('input', (event) => {
+    const changedForm = event.target.closest('main form');
+    if (changedForm) changedForms.add(changedForm);
+  });
+  watchWorkspaceUpdates({
+    canReload: () => !pending && !dialog.open && ![...main.querySelectorAll('form')].some((form) => changedForms.has(form)),
+    warn: showToast,
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible') {
       restartLocationTracking();

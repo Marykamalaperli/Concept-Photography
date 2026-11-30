@@ -1,7 +1,9 @@
+import { installGuidance } from './pwa.js';
+
 const steps = [
   ['Profile and password', 'Open My profile from the header. Set your password when asked and add a profile photo if useful.', 'profile', 'Open my profile'],
   ['Attendance and location', 'Choose the office or your assigned shoot before checking in. Allow location when the clock asks. GPS can pause when your phone locks or the browser suspends the workspace.', 'attendance', 'Open attendance'],
-  ['Assignments and daily schedules', 'Check My Schedule for priority assignments and shoot locations. Acknowledge work from Tasks and submit your plan from Daily plans.', 'schedule', 'Open my schedule'],
+  ['Assignments and daily schedules', 'Use My Dashboard for the time clock and today’s priorities. Check My Schedule for shoot locations. Acknowledge work from Tasks and submit your plan from Daily plans.', 'schedule', 'Open my schedule'],
   ['Working hours and breaks', 'Use Start lunch, Personal break or Shoot travel from the time clock. Choose End shift when work is done. Use Worksheets to review your recorded hours.', 'worksheet', 'Open worksheets'],
   ['Reminders and installation', 'Choose how this device receives reminders in Notifications. On Android, use the browser’s install option. On iPhone, use Safari’s Share menu and Add to Home Screen.', 'notifications', 'Open notifications'],
   ['Offline work and privacy', 'Updates saved offline stay encrypted for your signed-in account on this device. Return online to sync them. Location verification runs when the workspace can obtain a reading. Review a location gap with the studio admin if needed.', 'work-log', 'Open work log'],
@@ -61,7 +63,7 @@ export function createHelpViews({ actor, manager, heading, viewLink, actionButto
         ${status === 'new' ? actionButton('Skip setup', 'guide-skip', 'x', 'secondary') : ''}</div>
       </section>`;
     return `${heading('Help & getting started', 'Find the steps for everyday work in the studio workspace.')}
-      <div class="stack">${guide}<section class="panel guide-resources"><h2>Quick reference</h2>
+      <div class="stack">${guide}${installGuidance()}<section class="panel guide-resources"><h2>Quick reference</h2>
       <div class="guide-grid">${steps.map(([name, description, href, action]) => `<article><h3>${name}</h3><p>${description}</p>
         ${link(href, action)}</article>`).join('')}</div></section></div>`;
   }

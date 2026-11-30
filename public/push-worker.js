@@ -1,11 +1,13 @@
-const cacheName = 'concept-offline-v3';
+const cacheName = 'concept-offline-v4';
 const offlinePage = new URL('offline.html', self.registration.scope);
-const offlineFiles = ['theme.js', 'access.css'].map((path) => new URL(path, self.registration.scope).href);
+const offlineFiles = ['theme.js', 'access.css', 'brand-mark.png'].map((path) => new URL(path, self.registration.scope).href);
 
 self.addEventListener('install', (event) => event.waitUntil((async () => {
   await (await caches.open(cacheName)).addAll([offlinePage.href, ...offlineFiles]);
-  await self.skipWaiting();
 })()));
+self.addEventListener('message', (event) => {
+  if (event.data?.type === 'ACTIVATE_UPDATE') event.waitUntil(self.skipWaiting());
+});
 self.addEventListener('activate', (event) => event.waitUntil((async () => {
   const keys = await caches.keys();
   await Promise.all(keys.filter((key) => key.startsWith('concept-offline-') && key !== cacheName)
