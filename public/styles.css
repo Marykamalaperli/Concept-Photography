@@ -740,6 +740,11 @@ dialog:has(.table-wrap){width:min(710px,calc(100% - 24px))}
 .notification-filters select{min-height:44px}
 .notification-layout .notification-card{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:start;padding-inline:8px}
 .notification-card[data-unread="true"]{background:var(--paper);border-inline-start:2px solid var(--accent)}
-.notification-card .card-actions{grid-column:2;justify-content:flex-start;margin:0}
+.notification-card .card-actions{grid-column:2;justify-content:flex-start;align-items:center;margin:0}
+.notification-card .tag{margin-left:0}
 .notification-card .card-actions a{min-height:44px;align-items:center}
 .notification-content{min-width:0;overflow-wrap:anywhere}
+@media(max-width:460px){
+  .notification-filters{flex-direction:column}
+  .notification-filters>div{flex-basis:auto}
+}
