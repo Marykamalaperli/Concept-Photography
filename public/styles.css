@@ -733,3 +733,18 @@ dialog:has(.table-wrap){width:min(710px,calc(100% - 24px))}
   .print-content :is(button,.chart-values,.empty[data-print-exclude]){display:none!important}
   .print-content .tag{color:#24261d;background:transparent;border:1px solid #a5a899;white-space:normal;font-size:8pt}
 }
+
+.notification-filters{display:flex;flex-wrap:wrap;gap:12px;background:var(--warm)}
+.notification-filters>div{display:grid;flex:1 1 10rem;gap:4px}
+.notification-filters label{color:var(--muted);font-size:.8125rem;font-weight:650}
+.notification-filters select{min-height:44px}
+.notification-layout .notification-card{display:grid;grid-template-columns:38px minmax(0,1fr);align-items:start;padding-inline:8px}
+.notification-card[data-unread="true"]{background:var(--paper);border-inline-start:2px solid var(--accent)}
+.notification-card .card-actions{grid-column:2;justify-content:flex-start;align-items:center;margin:0}
+.notification-card .tag{margin-left:0}
+.notification-card .card-actions a{min-height:44px;align-items:center}
+.notification-content{min-width:0;overflow-wrap:anywhere}
+@media(max-width:460px){
+  .notification-filters{flex-direction:column}
+  .notification-filters>div{flex-basis:auto}
+}
