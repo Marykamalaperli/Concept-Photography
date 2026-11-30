@@ -43,4 +43,4 @@ Use a fresh Windows rehearsal checkout, a new SQLite path and synthetic accounts
 | Access, backup and recovery | | |
 | Data, financial reconciliation and cutover | | |
 
-Development evidence comes from temporary SQLite databases and simulated browser devices. Office networking, scheduled-task behavior on the studio computer, real phones, authorized production import and production cutover are recorded here during acceptance.
+Development evidence comes from temporary SQLite databases and simulated browser devices. Office networking, scheduled-task behavior on the studio computer, real phones, authorized production import and production cutover are recorded here during acceptance. Follow the exact gates in the [production cutover sequence](PRODUCTION_CUTOVER.md) and the [rollback procedure](PRODUCTION_ROLLBACK.md) for the approved production window.
