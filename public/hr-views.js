@@ -23,6 +23,8 @@ const bookingState = (shoot) => shoot.completed_at ? 'done' : shoot.shoot_status
 const bookingLabels = { booked: 'Booked', postponed: 'Postponed', done: 'Done', cancelled: 'Cancelled' };
 const bookingColors = { booked: 'lavender', postponed: 'sand', done: 'sage', cancelled: 'neutral' };
 
+import { printReport } from './print-report.js';
+
 export function createHrViews(ui) {
   const { actor, state, manager, e, icon, tag, heading, viewLink, empty, actionButton, time, timeInput, day, today,
     money, duration, employee, table, clockCard, attendanceTable, sessionsFor, activeSession, entryForm, openDialog, applyAction, render,
@@ -105,12 +107,16 @@ export function createHrViews(ui) {
       <dl class="hr-figures">${figures.map(([label, total, color]) => `<div><dt>${label}</dt><dd class="${color}">${total}</dd></div>`).join('')}</dl>`, viewLink('attendance', 'Details'));
   }
 
+  let attendancePrintScope;
+  let calendarPrint;
+
   function attendance() {
     const now = Date.now();
     const person = employee(Number(attendancePerson)) ?? actor();
     const end = attendanceMonth && attendanceMonth !== today().slice(0, 7) ? monthEnd(attendanceMonth, day) : today();
     const start = attendanceMonth ? attendanceMonth + '-01' : day(dayStart(end) - 13 * dayLength);
     const data = dailyReport(person, dateRange(start, end), now).reverse();
+    attendancePrintScope = { period: start + ' to ' + end, subject: person.name };
     const rows = data.map(({ date, times, correction, pending, status, work, off, present }) => [
       `<strong>${dayLabel(date)}</strong>`, times.in == null ? '—' : time(times.in), times.out == null ? '—' : time(times.out),
       times.total > 0 ? duration(times.total) : '—', `<div class="hr-inline">${status}${correction ? tag('Edited', 'lavender') : ''}</div>`, work,
@@ -121,9 +127,10 @@ export function createHrViews(ui) {
     const controls = `<div class="hr-toolbar">${monthPicker(attendanceMonth || today().slice(0, 7), 'attendance-month', !attendanceMonth || attendanceMonth === today().slice(0, 7))}
       ${attendanceMonth ? button('Last 14 days', 'attendance-recent', 'calendar-days') : ''}
       ${manager() ? field('Employee', `<select id="hr-attendance-person">${options(employees(), person.id)}</select>`) : ''}</div>`;
-    return `${heading('Attendance', 'Daily hours, time-change requests, and verified location records.')}
+    return `${heading('Attendance', 'Daily hours, time-change requests, and verified location records.',
+      actionButton('Print or save PDF', 'print-attendance', 'printer', 'secondary'))}
       <div class="hr-attendance-layout">${person.id === actor().id ? clockCard() : ''}${panel(attendanceMonth ? monthTitle(attendanceMonth) : 'Last 14 days',
-        controls + table('Daily attendance', ['Date', 'In', 'Out', 'Hours', 'Status', 'Tasks', 'Time change'], rows))}</div>
+        controls + `<div id="attendance-print">${table('Daily attendance', ['Date', 'In', 'Out', 'Hours', 'Status', 'Tasks', 'Time change'], rows)}</div>`)}</div>
       ${panel(person.id === actor().id ? 'My time-change requests' : 'Time-change requests', requestRows(requests), '', 'hr-section')}
       ${panel('Verified clock records', attendanceTable(personal(state().attendance, person.id), true), '', 'hr-section')}`;
   }
@@ -237,8 +244,24 @@ export function createHrViews(ui) {
         ${['calendar', 'agenda'].map((mode) => `<button type="button" class="filter" data-action="shoot-view"
           data-value="${mode}" aria-pressed="${shootView === mode}">${mode === 'calendar' ? 'Month grid' : 'Agenda'}</button>`).join('')}
       </div></div></div>`;
+    calendarPrint = () => {
+      const columns = ['Date', 'Time (IST)', 'Shoot', 'Location', 'Crew', 'Status'];
+      const entries = (shoots, undated) => shoots.map((shoot) => [
+        undated ? '—' : day(shoot.start_at),
+        undated ? '—' : time(shoot.start_at) + ' – ' + shootEndLabel(shoot),
+        e(shoot.title), e(shoot.location), e((shoot.crew ?? []).map((member) => member.name).join(', ') || '—'),
+        bookingLabels[bookingState(shoot)],
+      ]);
+      printReport({ title: 'Shoot schedule', period: monthTitle(period),
+        subject: shootFilter === 'all' ? (manager() ? 'All visible shoots' : 'My shoots') :
+          shootFilter === 'mine' ? 'Assigned to me' : bookingLabels[shootFilter],
+        content: `<h2>Scheduled shoots</h2>${agenda.length ? table('Scheduled shoots', columns, entries(agenda, false)) : empty('No shoots this month.')}
+          ${postponed.length ? '<h2>Postponed shoots awaiting a date</h2>' + table('Postponed shoots', columns, entries(postponed, true)) : ''}`,
+      });
+    };
     return `${heading('Shoot calendar', 'Browse bookings and scheduled holidays in IST.',
-      manager() ? actionButton('Book shoot', 'new-shoot', 'plus') : viewLink('schedule', 'My schedule'))}
+      `<div class="card-actions">${manager() ? actionButton('Book shoot', 'new-shoot', 'plus') : viewLink('schedule', 'My schedule')}
+        ${actionButton('Print or save PDF', 'print-calendar', 'printer', 'secondary')}</div>`)}
       ${controls}${shootView === 'calendar' ? `<section class="hr-calendar" aria-label="Shoot calendar for ${monthTitle(period)}">
         ${weekdays.map((name) => `<strong class="hr-calendar-weekday">${name.slice(0, 3)}</strong>`).join('')}
         ${'<div class="hr-calendar-blank" aria-hidden="true"></div>'.repeat(weekday(start))}
@@ -331,10 +354,11 @@ export function createHrViews(ui) {
   }
 
   function payslipRows(items, admin = false) {
-    return items.length ? table('Payslips', [...(admin ? ['Employee'] : []), 'Pay period', 'Gross pay', 'Deductions', 'Net pay', 'Notes', ...(admin ? [''] : [])],
+    return items.length ? table('Payslips', [...(admin ? ['Employee'] : []), 'Pay period', 'Gross pay', 'Deductions', 'Net pay', 'Notes', 'Actions'],
       items.map((item) => [...(admin ? [e(employee(item.employee_id)?.name)] : []), monthTitle(item.period),
         money(item.gross_paise), money(item.deductions_paise), `<strong>${money(item.gross_paise - item.deductions_paise)}</strong>`, e(item.note || '—'),
-        ...(admin ? [button('Edit', 'payslip-edit', 'pencil', item.id)] : [])])) : empty('No payslips have been published.');
+        `<div class="card-actions">${actionButton('Print payslip', 'print-payslip', 'printer', 'secondary', item.id)}
+          ${admin ? button('Edit', 'payslip-edit', 'pencil', item.id) : ''}</div>`])) : empty('No payslips have been published.');
   }
 
   function payroll() {
@@ -560,6 +584,20 @@ export function createHrViews(ui) {
   }
 
   const actions = {
+    'print-attendance': () => printReport({
+      title: 'Attendance and working hours', ...attendancePrintScope, source: document.querySelector('#attendance-print'),
+    }),
+    'print-calendar': () => calendarPrint?.(),
+    'print-payslip': (_button, _value, id) => {
+      const item = state().payslips.find((row) => row.id === id);
+      if (!item) return;
+      printReport({ title: 'Monthly payslip', period: monthTitle(item.period),
+        subject: employee(item.employee_id)?.name || actor().name,
+        content: table('Pay breakdown', ['Gross pay', 'Deductions', 'Net pay'], [[
+          money(item.gross_paise), money(item.deductions_paise), money(item.gross_paise - item.deductions_paise),
+        ]]) + (item.note ? `<h2>Pay note</h2><p>${e(item.note)}</p>` : ''),
+      });
+    },
     'attendance-month': (_, value) => { attendanceMonth = getMonth(attendanceMonth || today().slice(0, 7), Number(value)); render(); },
     'attendance-recent': () => { attendanceMonth = ''; render(); },
     'shoot-month': (_, value) => { shootMonth = getMonth(shootMonth || today().slice(0, 7), Number(value)); render(); },

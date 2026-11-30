@@ -1,3 +1,5 @@
+import { printReport } from './print-report.js';
+
 export function createProjectViews(ui) {
   const { state, manager, e, actionButton, heading, entryForm, openDialog, empty, table, day, time, money, applyAction } = ui;
   let search = '';
@@ -50,6 +52,7 @@ export function createProjectViews(ui) {
       <div class="card-actions">
       ${access.editable ? actionButton('Edit project', 'project-edit', 'pencil', 'secondary', project.id) : ''}
       ${access.resourcesEditable ? actionButton('Add resource', 'project-resource', 'plus', 'secondary', project.id) : ''}
+      ${actionButton('Print project or save PDF', 'print-project', 'printer', 'secondary')}
       ${access.attachments ? actionButton('Project files', 'project-files', 'paperclip', 'secondary', project.id) : ''}</div>
       <div><h3>Resources</h3>${resources.length ? resources.map((row) => `<article class="notice-row">
         <div><a class="text-link" rel="noopener noreferrer" ${row.url ? 'target="_blank"' : ''} href="${e(row.url || '/api/files/' + row.file_id)}">${e(row.title)}</a>
@@ -72,6 +75,12 @@ export function createProjectViews(ui) {
   return {
     page, form,
     actions: {
+      'print-project': () => printReport({
+        title: 'Project summary',
+        period: 'All bookings for this project',
+        subject: document.querySelector('#dialog-title').textContent,
+        source: document.querySelector('#dialog .operation-stack'),
+      }),
       'project-new': () => form(),
       'project-detail': (button, _value, id) => ui.mutate(button, async () => detail(await load(id))),
       'project-edit': (button, _value, id) => ui.mutate(button, async () => form((await load(id)).project)),
