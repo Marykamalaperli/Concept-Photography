@@ -83,7 +83,7 @@ export function togglePassword(button) {
 
 export function appearanceField(current = 'system') {
   return `<label class="appearance-control">Appearance
-    <select data-appearance>${[['system', 'System default'], ['light', 'Light'], ['dark', 'Dark']]
+    <select data-appearance aria-label="Appearance">${[['system', 'System default'], ['light', 'Light'], ['dark', 'Dark']]
       .map(([value, label]) => `<option value="${value}"${value === current ? ' selected' : ''}>${label}</option>`).join('')}</select>
   </label>`;
 }
