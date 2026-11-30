@@ -81,7 +81,14 @@ export function togglePassword(button) {
   button.innerHTML = accessIcon(visible ? 'eye-off' : 'eye');
 }
 
-export function loginView() {
+export function appearanceField(current = 'system') {
+  return `<label class="appearance-control">Appearance
+    <select data-appearance>${[['system', 'System default'], ['light', 'Light'], ['dark', 'Dark']]
+      .map(([value, label]) => `<option value="${value}"${value === current ? ' selected' : ''}>${label}</option>`).join('')}</select>
+  </label>`;
+}
+
+export function loginView(appearance) {
   return accessView({
     title: 'Sign in',
     description: 'Use your company email and password.',
@@ -98,6 +105,7 @@ export function loginView() {
       <p role="status"></p>
       <button type="button" class="text-link" data-auth-retry>Retry connection</button>
     </div>
-    <p class="auth-help">Need access or a password reset? <strong>Contact your studio admin.</strong></p>`,
+    <p class="auth-help">Need access or a password reset? <strong>Contact your studio admin.</strong></p>
+    ${appearanceField(appearance)}`,
   });
 }

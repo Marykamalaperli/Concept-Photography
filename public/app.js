@@ -10,7 +10,7 @@ import { createRevenueViews } from './revenue-views.js';
 import { createFootageViews } from './footage-views.js';
 import { createWorksheetViews } from './worksheet-views.js';
 import { createOperationsViews } from './operations-views.js';
-import { loginView, passwordField, togglePassword, workspaceRequest } from './access-view.js';
+import { appearanceField, loginView, passwordField, togglePassword, workspaceRequest } from './access-view.js';
 import { cashReceiptComparison, financeCsv, financeGroups, financeReport, monthlyCashTrend } from './finance-report.js';
 import {
   currentPushSubscription, needsHomeScreen, preparePushWorker, subscribeToMobileAlerts, supportsMobileAlerts,
@@ -332,7 +332,7 @@ function loginPage() {
   document.body.classList.add('signed-out');
   sidebar.innerHTML = '';
   topbar.innerHTML = '';
-  main.innerHTML = loginView();
+  main.innerHTML = loginView(document.documentElement.dataset.themePreference);
 }
 
 main.addEventListener('click', (event) => {
@@ -1386,6 +1386,7 @@ function profileForm({ note, version }) {
     </div></div>
     <div class="card-actions profile-controls">${actionButton('Change password', 'change-password', 'key-round', 'secondary')}
       ${actionButton('Profile photos', 'profile-files', 'image', 'secondary', actorId)}</div>
+    ${appearanceField(document.documentElement.dataset.themePreference)}
     ${entryForm('profile/notes', `<input type="hidden" name="version" value="${version}">
       <label class="full">Private notepad<textarea name="note" rows="6" maxlength="6000">${e(note)}</textarea></label>`, 'Save notes')}
   `);

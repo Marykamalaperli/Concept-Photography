@@ -61,6 +61,7 @@ let calendar;
 const assets = new Map([
   ['/', ['public/index.html', 'text/html']],
   ['/access.css', ['public/access.css', 'text/css']],
+  ['/theme.js', ['public/theme.js', 'text/javascript']],
   ['/styles.css', ['public/styles.css', 'text/css']],
   ['/offline-queue.js', ['public/offline-queue.js', 'text/javascript']],
   ['/audit-views.js', ['public/audit-views.js', 'text/javascript']],
