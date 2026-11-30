@@ -4,7 +4,7 @@ Use a fresh Windows rehearsal checkout, a new SQLite path and synthetic accounts
 
 ## 1. Office network and Windows preflight
 
-- [ ] Check out the published `v1.0.0-rc.2` tag and record the full SHA. Confirm the Ubuntu and Windows checks, run `npm.cmd run verify:release` locally, and save the synthetic migration reconciliation with the rehearsal record. [Release notes](RELEASE_NOTES.md) · [Branch tracker](BRANCH_TRACKER.md)
+- [ ] Check out the published `v1.0.0-rc.3` tag and record the full SHA. Confirm the Ubuntu and Windows checks, run `npm.cmd run verify:release` locally, and save the synthetic migration reconciliation with the rehearsal record. [Release notes](RELEASE_NOTES.md) · [Branch tracker](BRANCH_TRACKER.md)
 - [ ] Confirm Node.js 24 or newer, available disk space and a separate authorized backup volume. Restrict database, attachment, backup, TLS and environment files with Windows ACLs. Use a limited Windows service account and configure the computer to remain available during employee access hours.
 - [ ] Install dependencies with `scripts\install.ps1` in the rehearsal checkout. Confirm its `.env` points to a new database and attachment folder. Verify the database opens after `scripts\start-server.ps1` and `scripts\health-check.ps1` pass. Compare existing production database and attachment paths before proceeding.
 - [ ] Use `Get-NetIPConfiguration` and the router to confirm the machine's LAN IP and gateway. Assign a DHCP reservation. Test the rehearsal hostname and port using `Resolve-DnsName` and `Test-NetConnection <hostname> -Port 443` from another LAN device.
@@ -47,3 +47,11 @@ Use a fresh Windows rehearsal checkout, a new SQLite path and synthetic accounts
 | Data, financial reconciliation and cutover | | |
 
 Development evidence comes from temporary SQLite databases and simulated browser devices. Office networking, scheduled-task behavior on the studio computer, real phones, authorized production import and production cutover are recorded here during acceptance. Follow the exact gates in the [production cutover sequence](PRODUCTION_CUTOVER.md) and the [rollback procedure](PRODUCTION_ROLLBACK.md) for the approved production window.
+
+## RC.3 confidentiality and reports
+
+- [ ] Sign in with an administrator, an employee and a delegated reviewer. Open Employee Insights and replay the office rehearsal with synthetic records. Confirm only administrators can open detailed worksheets, revenue contributions, weekly reports, CSV and confidential observations. Confirm a delegated reviewer can still process an ordinary time correction.
+- [ ] Check an employee’s first and last recorded clock times, correction request, assigned shoot, current activity, breaks, notifications and own payslip. Allow or revoke location permission on both phones. End the shift or cancel automatic return and confirm the browser stops the location watch.
+- [ ] Generate a weekly report at an agreed IST time, restart the rehearsal server across the cutoff and check for one report and one in-app notice per administrator. Compare weekly and monthly worked minutes with the approved source rows.
+- [ ] Add a confidential synthetic note and confirm it appears in the administrator view and access audit. Print and export the weekly summary and verify it contains only ordinary worksheet remarks. Confirm any separately shared feedback reaches only the employee’s account.
+- [ ] Review the new layout in Light, Dark and System appearance on the actual phones. Test the attendance correction form and report filters with keyboard or the device screen reader.

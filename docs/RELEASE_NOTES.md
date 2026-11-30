@@ -1,4 +1,16 @@
-# Concept Photography v1.0.0-rc.2
+# Concept Photography v1.0.0-rc.3
+
+Use this candidate for controlled office rehearsal. [Candidate tag](https://github.com/Marykamalaperli/Concept-Photography/tree/v1.0.0-rc.3) · [Office acceptance](PRODUCTION_ACCEPTANCE.md)
+
+- **Employee Insights** gives administrators an employee directory link, daily, weekly and monthly filters, time and task comparisons, shoot participation, revenue allocations, corrections, work history and prepared trends.
+- **The employee workspace** puts the current shift, assigned work, shoot locations, plans, requests, footage, notifications and own payslips first. Attendance shows personal first and last clock times and allows correction requests.
+- **Weekly reports** are prepared by the office server in Asia/Kolkata. Administrators can open archived summaries, compare employees, export CSV and print branded A4 PDFs. The server also prepares historical monthly rollups.
+- **Confidential notes** support observations, evaluations, follow-up and review dates. Access and changes are audited. Worksheet remarks and feedback explicitly shared with an employee use separate fields.
+- **Schema 28** separates management data and removes internal shift-review text from previously generated notices. The office rehearsal should verify backups, device permissions, privacy disclosures and review access using synthetic accounts first.
+
+[Security and role boundaries](SECURITY_AUDIT.md#confidential-employee-insights) · [Operations](OPERATIONS.md#confidential-employee-insights)
+
+## v1.0.0-rc.2
 
 This release candidate is for controlled Windows office acceptance. Record the full SHA from the published tag when starting the rehearsal. [Candidate tag](https://github.com/Marykamalaperli/Concept-Photography/tree/v1.0.0-rc.2) · [Integration Actions](https://github.com/Marykamalaperli/Concept-Photography/actions?query=branch%3Aself-hosted-workspace-migration)
 

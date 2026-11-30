@@ -12,3 +12,15 @@ The internal review used synthetic accounts, private test files and temporary SQ
 | CI and release | Feature and development pushes use read-only verification permissions. Linux runs the dependency audit and Windows checks scripts and isolated operational workflows. Production publication requires separate approval. |
 
 Office acceptance verifies physical storage ACLs, the limited service account, trusted HTTPS and remote access, real phones, notification enrollment and an authorized restore. Independent penetration testing falls outside the scope of this internal review. [Office acceptance](PRODUCTION_ACCEPTANCE.md) · [Recovery and retention](OPERATIONS.md)
+
+## Confidential employee insights
+
+Detailed worksheets, revenue contribution reports, weekly reports and CSV, trend data, generation settings, internal shift reviews and management notes require administrator authorization on every API request. Delegated reviewers can still act on ordinary requests within existing permissions. The employee state omits closed-session GPS fixes, automatic-boundary history, shift analytics and performance summaries. For an active check-in or eligible auto-return, the browser receives the configured work-site pin and the information needed to verify the current session.
+
+Management notes live in a dedicated SQLite table. The audit log holds an employee or note reference, action, author and time. Note bodies and follow-up text are excluded from the audit payload, ordinary reports, notices and offline jobs. New shift review messages use a separate optional employee-visible feedback field. The schema upgrade removes internal text that older versions copied into shift-review notifications.
+
+The office server sends report data with `Cache-Control: no-store`. The service worker cache contains the public fallback and its static files. Weekly exports enforce a live administrator session. The browser generates PDF from the authorized report view and excludes confidential notes and internal shift-review text. Keep administrator devices and generated exports within the studio’s access policy.
+
+Employee location uses browser permission and the configured work-session geofence. Manual checkout, ending a shift, or cancelling automatic return stops the location watch. The browser may pause verification during backgrounding or when a phone locks. Attendance corrections and configurable precise-fix retention remain available.
+
+[Office privacy checks](PRODUCTION_ACCEPTANCE.md)

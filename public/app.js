@@ -1,3 +1,4 @@
+import { createInsightViews } from './insight-views.js';
 import { createAuditViews } from './audit-views.js';
 import { createNotificationViews } from './notification-views.js';
 import { printReport } from './print-report.js';
@@ -51,7 +52,7 @@ const adminNav = [
   ['reviews', 'Review queue', 'inbox'],
   ['finances', 'Finances', 'wallet'],
   ['attendance', 'Attendance', 'clock-3'],
-  ['worksheet', 'Worksheets', 'notebook-pen'],
+  ['employee-insights', 'Employee Insights', 'chart-no-axes-combined'],
   ['leave', 'Leave & holidays', 'calendar-heart'],
   ['work-log', 'Work log', 'notebook-pen'],
   ['revenue', 'Revenue contribution', 'indian-rupee'],
@@ -72,10 +73,8 @@ const employeeNav = [
   ['projects', 'Projects', 'folder-open'],
   ['work', 'Available Work', 'briefcase'],
   ['attendance', 'Attendance', 'clock-3'],
-  ['worksheet', 'Worksheets', 'notebook-pen'],
   ['leave', 'Leave & holidays', 'calendar-heart'],
   ['work-log', 'Work log', 'notebook-pen'],
-  ['revenue', 'Revenue contribution', 'indian-rupee'],
   ['payroll', 'Payslips', 'receipt'],
   ['announcements', 'Announcements', 'megaphone'],
   ['notifications', 'Notifications', 'bell'],
@@ -84,7 +83,7 @@ const employeeNav = [
 const navGroups = [
   ['Overview', ['dashboard', 'notifications']],
   ['Scheduling', ['schedule', 'shoot-calendar', 'daily-plans', 'task-board', 'work']],
-  ['People & hours', ['team', 'attendance', 'leave', 'work-log', 'worksheet', 'payroll']],
+  ['People & hours', ['team', 'attendance', 'leave', 'work-log', 'employee-insights', 'payroll']],
   ['Studio operations', ['projects', 'clients', 'scoped-work', 'footage', 'approvals', 'reviews']],
   ['Finance', ['finances', 'revenue']],
   ['Administration', ['announcements', 'settings', 'audit-history']],
@@ -100,7 +99,7 @@ const categories = {
 
 const initialState = () => ({
   hrSettings: { monthly_leave: 2, week_off: 0, required_minutes: 480, verification_grace_minutes: 5 },
-  projects: [], workPeriods: [], activeWorkPeriods: [], shiftReviews: [], footageChecks: [], revenueSummary: null, taskDrafts: [],
+  projects: [], workPeriods: [], activeWorkPeriods: [], shiftReviews: [], footageChecks: [], personalAttendance: [], participatedTasks: [], locationVerificationPending: false, taskDrafts: [],
   plans: [], taskChanges: [], operationNotices: [], assignableStaff: [],
   holidays: [], hrRequests: [], workLogs: [], payslips: [], announcements: [], attendanceGaps: [],
   office: null, employees: [], tasks: [], sessions: [], attendance: [], reminders: [], clients: [], requests: [], openWork: [], payments: [], expenses: [] });
@@ -125,6 +124,7 @@ let refreshVersion = 0;
 let displayedDate;
 let toastTimer;
 let clockTarget = '';
+let endedTrackingShift;
 let permissionGranted = false;
 let readingLocation = false;
 let watcher;
@@ -159,6 +159,7 @@ const shootIds = () => checkInShoots().map((task) => task.id).join(',');
 const reminders = () => state.reminders.filter((notice) => notice.employee_id === actorId);
 const shiftFor = (id) => state.attendance.find((shift) => shift.employee_id === id && shift.clock_out === null);
 const sessionsFor = (task) => state.sessions.filter((session) => session.task_id === task.id);
+const taskHasWork = (task) => manager() ? sessionsFor(task).length > 0 : state.participatedTasks.includes(task.id);
 const activeSession = (task) => sessionsFor(task).find((session) => session.end_at === null);
 const time = (value) => studioTime.format(value);
 const day = (value) => dateKey.format(value);
@@ -183,7 +184,8 @@ function shootEndLabel(task) {
 }
 
 function currentPage() {
-  const hash = window.location.hash.slice(1);
+  const locationKey = window.location.hash.slice(1);
+  const hash = locationKey === 'worksheet' ? 'employee-insights' : locationKey;
   return nav().some(([key]) => key === hash) ? hash : 'dashboard';
 }
 
@@ -222,7 +224,7 @@ function taskStatus(task) {
   if (task.is_open) return tag('Open for requests', 'sand');
   if (task.completed_at) return tag('Completed', 'sage');
   if (activeSession(task)) return tag('In progress', 'lavender');
-  if (sessionsFor(task).length) return tag('Paused', 'sand');
+  if (taskHasWork(task)) return tag('Paused', 'sand');
   return tag(task.is_unscheduled ? 'Unscheduled' : 'Scheduled', 'neutral');
 }
 
@@ -503,16 +505,18 @@ function clockCard() {
   const canClockIn = !shift && Boolean(state.office || sites.length);
   const canClockOut = Boolean(shift && boundSite);
   const officeHours = hrViews.officeHours();
-  const target = hrViews.workTarget();
+  const target = manager() ? hrViews.workTarget() : null;
   const clockButton = (label, symbol, available) => available ? actionButton(label, 'clock', symbol) :
     `<button type="button" class="btn secondary" disabled>${icon(symbol)}${label}</button>`;
   return `<section class="panel hr-panel hr-clock">
     <header class="hr-panel-head"><h2>Time clock</h2>${shift ? tag('Checked in', 'sage') : tag('Checked out', 'neutral')}</header>
     <div class="hr-panel-body">
-      <p class="hr-time-label">Today’s hours</p><div class="hr-timer" id="today-hours">${hrViews.todayClock()}</div>
-      <p class="hr-muted" id="work-target">${workTargetLabel(target)}</p>
-      ${target.required ? `<progress class="clock-progress" aria-label="Progress toward today’s working-hours target"
-        max="${Math.ceil(target.required / 60_000)}" value="${Math.floor(target.actual / 60_000)}"></progress>` : ''}
+      ${target ? `<p class="hr-time-label">Today’s hours</p><div class="hr-timer" id="today-hours">${hrViews.todayClock()}</div>
+        <p class="hr-muted" id="work-target">${workTargetLabel(target)}</p>
+        ${target.required ? `<progress class="clock-progress" aria-label="Progress toward today’s working-hours target"
+          max="${Math.ceil(target.required / 60_000)}" value="${Math.floor(target.actual / 60_000)}"></progress>` : ''}` :
+        `<p class="hr-time-label">${shift ? 'Checked in at' : 'Attendance today'}</p>
+          <p class="clock-current">${shift ? time(shift.clock_in) + ' IST' : 'Ready to check in'}</p>`}
       ${!shift && sites.length ? `<label class="clock-site">Check-in site
         <select id="clock-target">
           ${state.office ? '<option value="">' + e(officeSites(state.office).length > 1 ? 'Office locations' : state.office.name) + '</option>' : ''}
@@ -531,6 +535,7 @@ function clockCard() {
       <div class="clock-verification">
         <p>${icon('locate-fixed')}${canClockIn || canClockOut ? 'GPS verification' : 'No check-in site is available.'}</p>
         <p class="location-watch" data-location-watch role="status"></p>
+        ${manager() ? '' : '<p class="hr-muted">Your check-in times and work-session location verification are recorded. Use End shift to stop automatic tracking. Location may pause when this browser is suspended.</p>'}
         ${officeHours ? `<p class="hr-muted">${officeHours}</p>` : ''}
       </div>
       ${(shift?.site || last?.resume_pending) && !permissionGranted ? actionButton('Enable location tracking', 'enable-location', 'locate-fixed', 'secondary') : ''}
@@ -598,6 +603,7 @@ function teamPage() {
     shiftFor(person.id) ? tag('Clocked in', 'sage') : tag('Clocked out', 'neutral'),
     state.tasks.filter((task) => assignedTo(task, person.id) && !task.completed_at && task.shoot_status === 'booked').length,
     `<div class="card-actions">${actionButton('Edit employee', 'edit-employee', 'pencil', 'secondary', person.id)}
+      ${actionButton('Employee Insights', 'insight-person', 'chart-no-axes-combined', 'secondary', person.id)}
       ${actionButton('Access role', 'assign-access-role', 'shield', 'secondary', person.id)}
       ${actionButton('Client and project access', 'scope-access', 'folder-lock', 'secondary', person.id)}
       ${actionButton('Profile photos', 'profile-files', 'image', 'secondary', person.id)}</div>`,
@@ -716,7 +722,7 @@ function workControls(task) {
   return `<button type="button" class="btn primary" data-action="task-timer" data-value="${active ? 'pause' : 'start'}" data-id="${task.id}">
     ${icon(active ? 'pause' : 'play')}${active ? 'Pause timer' : 'Start timer'}</button>
     ${task.footage_id ? viewLink('footage', 'Open footage verification') : ''}
-    ${!task.footage_id && sessionsFor(task).some((session) => session.employee_id === actorId) ? actionButton('Submit work for review', 'submit-completion', 'send', 'secondary', task.id) : ''}
+    ${!task.footage_id && (manager() ? sessionsFor(task).some((session) => session.employee_id === actorId) : taskHasWork(task)) ? actionButton('Submit work for review', 'submit-completion', 'send', 'secondary', task.id) : ''}
     ${!task.footage_id ? actionButton('Progress and draft', 'task-draft', 'pencil', 'secondary', task.id) : ''}
     ${!task.footage_id ? actionButton('Block task', 'block-task', 'octagon-alert', 'secondary', task.id) : ''}`;
 }
@@ -743,10 +749,10 @@ function taskDetails(task) {
       ${manager() && isShoot ? `<div class="inline">${icon('indian-rupee')}${money(task.income_paise)} expected income</div>` : ''}
     </div>
     ${task.blocked_reason ? `<p class="hr-task-note"><strong>Blocked</strong><br>${e(task.blocked_reason)}</p>` : ''}
-    <div class="task-times">
+    ${manager() ? `<div class="task-times">
       <div><small>Scheduled duration</small><strong>${duration(task.estimate * 60_000)}</strong></div>
-      <div><small>${manager() && task.crew?.length > 1 ? 'Crew time tracked' : 'Time tracked'}</small><strong ${activeSession(task) ? `data-elapsed="${task.id}"` : ''}>${elapsed(task)}</strong></div>
-    </div>
+      <div><small>${task.crew?.length > 1 ? 'Crew time tracked' : 'Time tracked'}</small><strong ${activeSession(task) ? `data-elapsed="${task.id}"` : ''}>${elapsed(task)}</strong></div>
+    </div>` : activeSession(task) ? `<p class="hr-task-note">Current timer · <strong data-elapsed="${task.id}">${elapsed(task)}</strong></p>` : ''}
     ${editing ? `<div class="editing-handoff">
       <div><strong>Editing · ${e(employee(editing.employee_id)?.name)}</strong><p>${shortDate.format(editing.start_at)} · ${time(editing.start_at)} – ${shootEndLabel(editing)} IST</p>
       <p>Delivery due ${shortDate.format(editing.delivery_due_at)} at ${time(editing.delivery_due_at)} IST</p></div>
@@ -1064,6 +1070,7 @@ function notificationsPage() {
     reminders: reminders(), operations: state.operationNotices, announcements: state.announcements, tasks: state.tasks,
     routes: {
       attendance: ['attendance', 'Open attendance'],
+      weekly: manager() ? ['employee-insights', 'Open Employee Insights'] : undefined,
       approvals: manager() ? ['approvals', 'Open approvals'] : ['daily-plans', 'Open daily plans'],
       footage: ['footage', 'Open footage storage'],
       tasks: ['task-board', 'Open tasks'],
@@ -1108,6 +1115,11 @@ const worksheetViews = createWorksheetViews({
   availableTravel: () => shoots().filter((task) => assignedTo(task, actorId) && !task.completed_at && !task.is_open && task.shoot_status === 'booked'),
 });
 
+const insightViews = createInsightViews({
+  state: () => state, actor, heading, e, viewLink, actionButton, entryForm, empty, table, worksheet: worksheetViews,
+  request, render, mutate, openDialog, day, time, duration, money, today,
+});
+
 let hrViews;
 let hrViewsPromise;
 
@@ -1115,7 +1127,7 @@ function loadHrViews() {
   hrViewsPromise ??= import('./hr-views.js').then(({ createHrViews }) => {
     hrViews = createHrViews({
       actor, state: () => state, manager, e, icon, tag, heading, viewLink, empty, actionButton, time, timeInput: studioTimeInput,
-      day, today, money, duration, employee, table, clockCard, attendanceTable, sessionsFor, activeSession, entryForm, openDialog, applyAction, render, shootEndLabel,
+      day, today, money, duration, employee, table, clockCard, attendanceTable, sessionsFor, activeSession, taskHasWork, entryForm, openDialog, applyAction, render, shootEndLabel,
     });
   }).catch((error) => {
     hrViewsPromise = undefined;
@@ -1145,7 +1157,7 @@ function settingsPage() {
 
 const pages = {
   help: helpViews.page,
-  dashboard, 'daily-plans': operationsViews.plansPage, footage: footageViews.page, revenue: revenueViews.page, projects: projectViews.page, worksheet: worksheetViews.page, reviews: reviewViews.page, settings: settingsPage, 'audit-history': auditViews.page, 'scoped-work': scopedViews.page, team: teamPage, schedule: schedulePage, 'shoot-calendar': () => hrViews.shootCalendar(),
+  dashboard, 'daily-plans': operationsViews.plansPage, footage: footageViews.page, revenue: revenueViews.page, projects: projectViews.page, 'employee-insights': insightViews.page, reviews: reviewViews.page, settings: settingsPage, 'audit-history': auditViews.page, 'scoped-work': scopedViews.page, team: teamPage, schedule: schedulePage, 'shoot-calendar': () => hrViews.shootCalendar(),
   'task-board': () => hrViews.taskBoard(), 'work-log': () => hrViews.workLog(), leave: () => hrViews.leave(), payroll: () => hrViews.payroll(),
   announcements: () => hrViews.announcements(), clients: clientsPage, approvals: approvalsPage,
   work: availableWorkPage, finances: financesPage, attendance: () => hrViews.attendance(), notifications: notificationsPage,
@@ -1242,12 +1254,14 @@ function clearWorkspace(info) {
   financeMonth = '';
   session = info;
   clockTarget = '';
+  endedTrackingShift = undefined;
   employeeFilter = 'all';
   scheduleFilter = 'upcoming';
   scheduleLimit = 16;
   hrViews?.reset();
   operationsViews.reset();
   worksheetViews.reset();
+  insightViews.reset();
   notificationViews.reset();
   revenueViews.reset();
   projectViews.reset();
@@ -1282,6 +1296,12 @@ async function refresh({ force = false } = {}) {
         JSON.stringify(actor()?.permissions ?? []) !== JSON.stringify(fresh.actor.permissions ?? [])) {
       reviewViews.reset();
       scopedViews.reset();
+    }
+    if (manager() && !fresh.actor.is_admin) {
+      insightViews.reset();
+      worksheetViews.reset();
+      revenueViews.reset();
+      if (dialog.open) dialog.close();
     }
     session = { actor: fresh.actor };
     const fingerprint = tag ?? JSON.stringify(fresh);
@@ -1880,11 +1900,22 @@ function getLocation() {
 function trackingTarget() {
   if (offlineDeparture || offlineKeyCheck?.restoring) return null;
   const latest = latestShift();
-  const current = latest?.clock_out === null;
+  if (!latest || latest.id === endedTrackingShift) return null;
+  const current = latest.clock_out === null;
   const site = current
     ? (latest.site ? JSON.parse(latest.site) : null)
     : returnSite(latest, state.office, state.tasks.filter((task) => !task.is_open), actorId, Date.now(), state.hrSettings);
   return site ? { site, current, shiftId: latest.id, verifiedAt: latest.last_verified_at ?? latest.clock_in } : null;
+}
+
+function verificationPending(shiftId) {
+  return manager() ? state.attendanceGaps.some((gap) => gap.attendance_id === shiftId && gap.resolved_at === null) :
+    state.locationVerificationPending;
+}
+
+function stopShiftTracking(shiftId) {
+  if (shiftId != null) endedTrackingShift = Number(shiftId);
+  stopTracking();
 }
 
 function setWatchStatus(message) {
@@ -1935,11 +1966,11 @@ function updateTracking() {
     }, locationOptions);
   }
   const action = target.current ? `automatic clock-out from ${target.site.name}` : `automatic clock-in when you return to ${target.site.name}`;
-  if (state.attendanceGaps.some((gap) => gap.attendance_id === target.shiftId && gap.resolved_at === null)) {
+  if (verificationPending(target.shiftId)) {
     setWatchStatus('Location unverified. Keep the workspace open and allow GPS to resume verification.');
   } else if (navigator.onLine === false) setWatchStatus('Waiting for an internet connection to update attendance.');
   else if (watcher.retryAt > Date.now()) setWatchStatus('Could not update attendance. Retrying automatically.');
-  else if (watcher.boundaryTimer) setWatchStatus('Confirming the geofence change with a second GPS reading.');
+  else if (watcher.boundaryTimer) setWatchStatus('Confirming the site change with another GPS reading.');
   else if (watcher.error) setWatchStatus(watcher.error);
   else if (!watcher.fix) setWatchStatus(`Waiting for GPS for ${action}.`);
   else if (presenceAt(watcher.fix, target.site) === 'uncertain') setWatchStatus('Automatic tracking is waiting for a clearer GPS signal.');
@@ -2048,7 +2079,7 @@ async function processLocation() {
     watch.boundaryTimer = undefined;
     if (verify) {
       watch.verifiedAt = Date.now();
-      if (state.attendanceGaps.some((gap) => gap.attendance_id === target.shiftId && gap.resolved_at === null)) {
+      if (verificationPending(target.shiftId)) {
         await refresh({ force: true }).catch(() => {});
       }
       return;
@@ -2125,6 +2156,7 @@ function clockAction(button, taskId) {
       const location = await getLocation();
       if (actorId !== employeeId) throw new Error('Sign in again to record attendance.');
       await request('attendance', { action, location, taskId, shiftId: shift?.id });
+      if (action === 'out') stopShiftTracking(shift.id);
       showToast(`Clocked ${action}. Time and location recorded.`);
       await refreshAfterSave();
     } finally {
@@ -2193,6 +2225,7 @@ async function syncOfflineDeparture() {
     const result = await request('attendance/offline-departure', job.encrypted ? { encrypted: job.encrypted } : job.command);
     if (offlineDeparture !== job) return;
     if (job.encrypted) offlineStorage?.remove(job.encrypted);
+    if (result.status === 'reported') stopShiftTracking(latestShift()?.id);
     offlineDeparture = undefined;
     showToast(result.status === 'conflict' ? 'Departure sent for review. The attendance record had already changed.' :
       'Departure sent for review with GPS unverified.');
@@ -2282,8 +2315,14 @@ document.addEventListener('click', (event) => {
     footageViews.actions[action](button, value, id);
     return;
   }
+  if (manager() && Object.hasOwn(insightViews.actions, action)) {
+    insightViews.actions[action](button, value, id);
+    return;
+  }
   if (Object.hasOwn(worksheetViews.actions, action)) {
-    worksheetViews.actions[action](button, value, id);
+    if (manager() || ['end-shift', 'period-start', 'period-end'].includes(action)) {
+      worksheetViews.actions[action](button, value, id);
+    }
     return;
   }
   if (Object.hasOwn(operationsViews.actions, action)) {
@@ -2367,6 +2406,12 @@ document.addEventListener('click', (event) => {
     case 'close': dialog.close(); break;
     case 'details': taskDialog(task()); break;
     case 'new-employee': employeeForm(); break;
+    case 'insight-person':
+      if (!manager()) break;
+      insightViews.reset();
+      worksheetViews.chooseEmployee(id);
+      location.hash = 'employee-insights';
+      break;
     case 'edit-employee': {
       const person = employee(id);
       employeeForm(person);
@@ -2477,7 +2522,7 @@ document.addEventListener('click', (event) => {
     case 'request-work': requestForm(state.openWork.find((item) => item.id === id)); break;
     case 'record-payment': paymentForm(task()); break;
     case 'payment-due': paymentDueForm(task()); break;
-    case 'print-revenue': revenueViews.print(); break;
+    case 'print-revenue': if (manager()) revenueViews.print(); break;
     case 'print-finance': printReport({
       title: 'Income, expenses and cash profit',
       period: financePeriod(),
@@ -2540,7 +2585,13 @@ document.addEventListener('click', (event) => {
       mutate(button, async () => { await getLocation(); render(); });
       break;
     case 'cancel-return':
-      applyAction(button, 'attendance', { shiftId: latestShift()?.id, action: 'cancel-return' }, 'Automatic return cancelled.');
+      mutate(button, async () => {
+        const shiftId = latestShift()?.id;
+        await request('attendance', { shiftId, action: 'cancel-return' });
+        stopShiftTracking(shiftId);
+        showToast('Automatic return cancelled.');
+        await refreshAfterSave();
+      });
       break;
     case 'read': applyAction(button, 'reminders/read', {}); break;
     case 'test-location': testLocation(button); break;
@@ -2862,7 +2913,30 @@ document.addEventListener('submit', (event) => {
         await worksheetViews.load(data, request);
         return;
       }
+      if (kind === 'employee-insights/weekly') {
+        await insightViews.loadWeekly(data);
+        return;
+      }
+      if (kind === 'employee-insights/notes/list') {
+        await insightViews.loadNotes(data.employeeId);
+        return;
+      }
+      if (kind === 'employee-insights/notes/save') {
+        await request('employee-insights/notes', data);
+        if (dialog.contains(form) && dialog.open) dialog.close();
+        await insightViews.loadNotes(data.employeeId);
+        showToast('Confidential note saved.');
+        return;
+      }
+      if (kind === 'employee-insights/settings') {
+        const saved = await request(kind, data);
+        if (dialog.contains(form) && dialog.open) dialog.close();
+        insightViews.savedSettings(saved);
+        showToast('Weekly report time saved.');
+        return;
+      }
       const result = offlineWorkForms.has(kind) ? await sendWork(kind, data) : await request(kind, data);
+      if (kind === 'attendance' && data.action === 'end-shift') stopShiftTracking(data.shiftId);
       if (kind === 'profile/notes') profileNote = { note: data.note, version: result.queued ? Number(data.version) + 1 : result.version };
       if (result?.queued) {
         if (dialog.open && dialog.contains(form)) dialog.close();
@@ -2890,7 +2964,7 @@ document.addEventListener('submit', (event) => {
       await refreshAfterSave();
       if (page === 'reviews') await reviewViews.load();
       if (page === 'scoped-work') await scopedViews.load();
-      if (page === 'worksheet' && (kind === 'worksheet/remark' || kind === 'attendance/review-shift')) {
+      if (page === 'employee-insights' && (kind === 'worksheet/remark' || kind === 'attendance/review-shift')) {
         await worksheetViews.load(worksheetViews.scope(), request);
       }
       if (ownsDialog && kind === 'tasks' && data.parentShootId) {
@@ -2918,7 +2992,12 @@ document.addEventListener('submit', (event) => {
 
 window.addEventListener('hashchange', () => {
   if (!actor() || location.hash === '#main') return;
-  page = currentPage();
+  const nextPage = currentPage();
+  if (page === 'employee-insights' && nextPage !== page) {
+    insightViews.reset();
+    worksheetViews.reset();
+  }
+  page = nextPage;
   mobileMenu = false;
   if (dialog.open) dialog.close();
   render();

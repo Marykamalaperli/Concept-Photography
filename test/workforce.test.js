@@ -303,7 +303,8 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   assert.deepEqual(await clock(staff, 'observe', office, { shiftId: shift.id }), { boundaryPending: true });
   await wait(1600);
   const departure = await clock(staff, 'observe', office, { shiftId: shift.id });
-  assert.equal(departure.out_reason, 'geofence');
+  assert.equal(Object.hasOwn(departure, 'out_reason'), false);
+  assert.equal((await admin('state')).attendance.find((row) => row.id === shift.id).out_reason, 'geofence');
   assert.equal(departure.resume_pending, 1);
   assert.ok((await staff('state')).sessions.every((entry) => entry.end_at !== null));
   assert.equal(await clock(staff, 'observe', secondStop, { shiftId: shift.id + 1 }), null);
@@ -311,7 +312,8 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   assert.deepEqual(await clock(staff, 'observe', secondStop, { shiftId: shift.id }), { boundaryPending: true });
   await wait(1600);
   const returned = await clock(staff, 'observe', secondStop, { shiftId: shift.id });
-  assert.equal(returned.in_reason, 'geofence');
+  assert.equal(Object.hasOwn(returned, 'in_reason'), false);
+  assert.equal((await admin('state')).attendance.find((row) => row.id === returned.id).in_reason, 'geofence');
   assert.equal(JSON.parse(returned.site).name, 'Rooftop');
   const finished = await staff('task-action', { taskId: assigned.id, action: 'complete' });
   const correction = {

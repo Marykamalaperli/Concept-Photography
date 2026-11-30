@@ -27,7 +27,7 @@ import { printReport } from './print-report.js';
 
 export function createHrViews(ui) {
   const { actor, state, manager, e, icon, tag, heading, viewLink, empty, actionButton, time, timeInput, day, today,
-    money, duration, employee, table, clockCard, attendanceTable, sessionsFor, activeSession, entryForm, openDialog, applyAction, render,
+    money, duration, employee, table, clockCard, attendanceTable, sessionsFor, activeSession, taskHasWork, entryForm, openDialog, applyAction, render,
     shootEndLabel } = ui;
   let attendanceMonth = '';
   let attendancePerson = '';
@@ -61,23 +61,28 @@ export function createHrViews(ui) {
     const records = personal(state().attendance, person.id);
     const requests = hrRequests('time', person.id);
     const { days } = leaveLedger(state().hrRequests, person, state().hrSettings, state().holidays);
+    const personalTimes = manager() ? null : new Map(state().personalAttendance.map((entry) => [entry.date, entry]));
     return dates.map((date) => {
       const correction = requests.find((request) => request.day_from === date && request.status === 'approved');
       const pending = requests.find((request) => request.day_from === date && request.status === 'pending');
-      const times = timeForDay(records, date, now, correction);
+      const basic = personalTimes?.get(date);
+      const times = manager() ? timeForDay(records, date, now, correction) : {
+        in: correction?.clock_in ?? basic?.in,
+        out: correction?.clock_out ?? basic?.out,
+      };
       const off = isDayOff(date, state().hrSettings, state().holidays);
       const leave = days.get(date);
       const employed = person.employment_start && date >= person.employment_start;
       const present = times.in != null || times.out != null;
       const missing = !present && !off && employed && date < day(now) ? 1 - (leave?.units ?? 0) : 0;
       const officeStart = state().hrSettings.work_start;
-      const late = times.in != null && times.in > Date.parse(`${date}T${officeStart}:00+05:30`) &&
+      const late = manager() && times.in != null && times.in > Date.parse(`${date}T${officeStart}:00+05:30`) &&
         !off && records.some((record) => day(record.clock_in) === date && record.site && !JSON.parse(record.site).taskId);
       const status = present ? late ? tag('Late', 'sand') : tag('Present', 'sage') :
         leave ? tag('On leave', leave.unpaid ? 'sand' : 'sage') :
           off ? tag(state().holidays.some((holiday) => holiday.day === date) ? 'Holiday' : 'Week off', 'neutral') :
             date === day(now) ? tag('Not in yet', 'neutral') : missing ? tag('Check-in missing', 'sand') : tag('No record', 'neutral');
-      const work = new Set(personal(state().sessions, person.id)
+      const work = new Set((manager() ? personal(state().sessions, person.id) : [])
         .filter((entry) => entry.start_at < dayStart(date) + dayLength && (entry.end_at ?? now) > dayStart(date))
         .map((entry) => entry.task_id));
       const logs = personal(state().workLogs, person.id).filter((entry) => entry.day === date).length;
@@ -87,25 +92,6 @@ export function createHrViews(ui) {
 
   const timeRequestButton = (date, label = 'Request change') =>
     `<button type="button" class="hr-text-button" data-action="time-request" data-value="${e(date)}">${label}</button>`;
-
-  function attendanceSummary() {
-    const current = today().slice(0, 7);
-    const period = attendanceMonth || current;
-    const start = period + '-01';
-    const end = period === current ? today() : monthEnd(period, day);
-    const days = dailyReport(actor(), dateRange(start, end), Date.now()).filter(({ date }) =>
-      !actor().employment_start || date >= actor().employment_start);
-    const figures = [
-      ['Days elapsed', days.length, 'neutral'],
-      ['Present', days.filter((item) => item.present).length, 'sage'],
-      ['Check-in missing', days.reduce((total, item) => total + item.missing, 0), 'sand'],
-      ['Unpaid leave', days.reduce((total, item) => total + (item.leave?.unpaid ?? 0), 0), 'peach'],
-      ['Week-offs & holidays', days.filter((item) => item.off).length, 'neutral'],
-      ['Leave taken', days.reduce((total, item) => total + (item.leave?.units ?? 0), 0), 'sand'],
-    ];
-    return panel('Attendance', `${monthPicker(period, 'attendance-month', period === current)}
-      <dl class="hr-figures">${figures.map(([label, total, color]) => `<div><dt>${label}</dt><dd class="${color}">${total}</dd></div>`).join('')}</dl>`, viewLink('attendance', 'Details'));
-  }
 
   let attendancePrintScope;
   let calendarPrint;
@@ -119,7 +105,8 @@ export function createHrViews(ui) {
     attendancePrintScope = { period: start + ' to ' + end, subject: person.name };
     const rows = data.map(({ date, times, correction, pending, status, work, off, present }) => [
       `<strong>${dayLabel(date)}</strong>`, times.in == null ? '—' : time(times.in), times.out == null ? '—' : time(times.out),
-      times.total > 0 ? duration(times.total) : '—', `<div class="hr-inline">${status}${correction ? tag('Edited', 'lavender') : ''}</div>`, work,
+      ...(manager() ? [times.total > 0 ? duration(times.total) : '—'] : []),
+      `<div class="hr-inline">${status}${correction ? tag('Corrected', 'lavender') : ''}</div>`, ...(manager() ? [work] : []),
       pending ? tag('Change pending', 'sand') : person.id === actor().id && (!off || present) && (!person.employment_start || date >= person.employment_start)
         ? timeRequestButton(date) : '—',
     ]);
@@ -127,12 +114,13 @@ export function createHrViews(ui) {
     const controls = `<div class="hr-toolbar">${monthPicker(attendanceMonth || today().slice(0, 7), 'attendance-month', !attendanceMonth || attendanceMonth === today().slice(0, 7))}
       ${attendanceMonth ? button('Last 14 days', 'attendance-recent', 'calendar-days') : ''}
       ${manager() ? field('Employee', `<select id="hr-attendance-person">${options(employees(), person.id)}</select>`) : ''}</div>`;
-    return `${heading('Attendance', 'Daily hours, time-change requests, and verified location records.',
-      actionButton('Print or save PDF', 'print-attendance', 'printer', 'secondary'))}
+    return `${heading('Attendance', manager() ? 'Daily hours, time-change requests, and verified location records.' :
+      'Review your check-in and check-out times and request a correction if needed.',
+      manager() ? actionButton('Print or save PDF', 'print-attendance', 'printer', 'secondary') : '')}
       <div class="hr-attendance-layout">${person.id === actor().id ? clockCard() : ''}${panel(attendanceMonth ? monthTitle(attendanceMonth) : 'Last 14 days',
-        controls + `<div id="attendance-print">${table('Daily attendance', ['Date', 'In', 'Out', 'Hours', 'Status', 'Tasks', 'Time change'], rows)}</div>`)}</div>
+        controls + `<div id="attendance-print">${table('Daily attendance', manager() ? ['Date', 'In', 'Out', 'Hours', 'Status', 'Tasks', 'Time change'] : ['Date', 'In', 'Out', 'Status', 'Time change'], rows)}</div>`)}</div>
       ${panel(person.id === actor().id ? 'My time-change requests' : 'Time-change requests', requestRows(requests), '', 'hr-section')}
-      ${panel('Verified clock records', attendanceTable(personal(state().attendance, person.id), true), '', 'hr-section')}`;
+      ${manager() ? panel('Verified clock records', attendanceTable(personal(state().attendance, person.id), true), '', 'hr-section') : ''}`;
   }
 
   function requestRows(entries, review = false) {
@@ -279,7 +267,7 @@ export function createHrViews(ui) {
   function taskStage(task) {
     if (task.completed_at) return 'done';
     if (task.blocked_reason || task.work_state === 'reschedule') return 'blocked';
-    if (task.work_state === 'review' || sessionsFor(task).length) return 'progress';
+    if (task.work_state === 'review' || taskHasWork(task)) return 'progress';
     return 'todo';
   }
 
@@ -331,8 +319,8 @@ export function createHrViews(ui) {
     const tracked = trackedWork(person, date, Date.now());
     const entries = [
       ...tracked.map(({ task, total }) => `<article class="hr-entry"><div>
-        <button type="button" class="hr-title-button" data-action="details" data-id="${task.id}">${e(task.title)}</button><p class="hr-muted">Timer</p>
-        </div><strong>${duration(total)}</strong></article>`),
+        <button type="button" class="hr-title-button" data-action="details" data-id="${task.id}">${e(task.title)}</button><p class="hr-muted">${manager() ? 'Timer' : 'Current task'}</p>
+        </div>${manager() ? '<strong>' + duration(total) + '</strong>' : ''}</article>`),
       ...notes.map((entry) => `<article class="hr-entry"><div><h3 class="hr-message">${e(entry.note)}</h3><p class="hr-muted">Work log</p></div>
         ${entry.minutes ? `<strong>${duration(entry.minutes * 60_000)}</strong>` : ''}</article>`),
     ];
@@ -379,20 +367,6 @@ export function createHrViews(ui) {
       ${panel('Time-change requests', requestRows(entries.filter((request) => request.kind === 'time'), true))}</div>`;
   }
 
-  function paySummary(items) {
-    const latest = items[0];
-    if (!latest) return empty('Net pay appears after your first payslip.');
-    const trend = items.slice(0, 6).reverse();
-    const peak = Math.max(1, ...trend.map((item) => item.gross_paise - item.deductions_paise));
-    return `<div class="hr-balance"><span class="hr-muted">${monthTitle(latest.period)} net pay</span>
-      <strong class="hr-large">${money(latest.gross_paise - latest.deductions_paise)}</strong>
-      ${trend.length > 1 ? `<ul class="hr-pay-trend" aria-label="Recent monthly net pay">${trend.map((item) => {
-        const net = item.gross_paise - item.deductions_paise;
-        return `<li aria-label="${monthTitle(item.period)}: ${money(net)}" title="${monthTitle(item.period)} · ${money(net)}">
-          <span aria-hidden="true" style="height:${Math.max(4, net / peak * 100)}%"></span></li>`;
-      }).join('')}</ul>` : ''}</div>`;
-  }
-
   function todayActions(tasks, now) {
     const data = state();
     const date = today();
@@ -408,7 +382,6 @@ export function createHrViews(ui) {
       data.taskChanges.filter((entry) => entry.status === 'pending').length +
       data.requests.filter((entry) => entry.status === 'pending').length +
       data.plans.filter((entry) => entry.status === 'submitted').length +
-      data.shiftReviews.filter((entry) => entry.status === 'pending').length +
       data.tasks.filter((task) => task.work_state === 'review').length;
     const nextPlan = data.plans.filter((plan) => plan.work_day > date && !['superseded', 'rejected'].includes(plan.status))
       .sort((first, second) => first.work_day.localeCompare(second.work_day) || second.revision - first.revision)[0];
@@ -425,55 +398,42 @@ export function createHrViews(ui) {
     </dl>`;
   }
 
-  function recordsSummary() {
-    const data = state();
-    const footage = data.footageChecks.filter((item) => ['assigned', 'returned', 'incident'].includes(item.status));
-    const unread = data.operationNotices.filter((notice) => notice.read_at === null).length;
-    return `<dl class="balance-list dashboard-queues">
-      <div><dt>${viewLink('worksheet', 'Worksheet and work performance')}</dt><dd>${elapsedClock(hoursToday().actual)} today</dd></div>
-      <div><dt>${viewLink('revenue', 'Revenue contribution this month')}</dt><dd>${money(data.revenueSummary?.total ?? 0)}
-        ${data.revenueSummary?.shoots ? `<br><small>${data.revenueSummary.shoots} completed ${data.revenueSummary.shoots === 1 ? 'shoot' : 'shoots'}</small>` : ''}</dd></div>
-      ${footage.length ? `<div><dt>${viewLink('footage', 'Footage to verify')}</dt><dd>${footage.length}</dd></div>` : ''}
-      <div><dt>${viewLink('notifications', 'Notifications')}</dt><dd>${unread} unread updates</dd></div>
-    </dl>`;
-  }
-
   function dashboard(guideIntro = '') {
     const now = Date.now();
-    const upcoming = state().tasks.filter((task) => task.category === 'Photo shoot' && bookingState(task) === 'booked' &&
+    const date = today();
+    const open = boardTasks().filter((task) => !task.completed_at);
+    const todays = open.filter((task) => !task.is_unscheduled && day(task.start_at) === date);
+    const upcoming = open.filter((task) => task.is_unscheduled || day(task.start_at) > date);
+    const shoots = state().tasks.filter((task) => task.category === 'Photo shoot' && bookingState(task) === 'booked' &&
       task.start_at + task.estimate * 60_000 > now).sort((a, b) => a.start_at - b.start_at);
-    const availableHolidays = state().holidays.filter((holiday) => holiday.day >= today()).slice(0, 3);
-    const tasks = boardTasks().filter((task) => !task.completed_at);
-    const payslips = personal(state().payslips);
-    const storageChecks = state().footageChecks.filter((item) => ['assigned', 'returned', 'incident'].includes(item.status));
-    const deliveries = tasks.filter((task) => task.delivery_due_at).sort((a, b) => a.delivery_due_at - b.delivery_due_at);
-    const focus = storageChecks.length && !upcoming.length ? panel('Footage to verify', storageChecks.slice(0, 4).map((item) =>
-      `<article class="hr-entry"><div><strong>${e(item.shoot_title)}</strong><p class="hr-muted">${e(item.shoot_location)}</p></div>
-        ${item.status === 'returned' ? tag('Returned', 'sand') : item.status === 'incident' ? tag('Incident', 'peach') : tag('Assigned', 'sage')}</article>`
-    ).join(''), viewLink('footage', 'Open footage storage'), 'employee-shoots') :
-      deliveries.length && !upcoming.length ? panel('Editing deliveries', deliveries.slice(0, 4).map((task) => `<article class="hr-entry">
-        <div><button type="button" class="hr-title-button" data-action="details" data-id="${task.id}">${e(task.title)}</button>
-          <p class="hr-muted">${dayLabel(day(task.delivery_due_at))} · ${time(task.delivery_due_at)} IST</p></div>
-        ${task.delivery_due_at < now ? tag('Overdue', 'peach') : ''}</article>`).join(''),
-      viewLink('task-board', 'Open tasks'), 'employee-shoots') :
-        panel('Upcoming shoots', shootRows(upcoming.slice(0, 4)), viewLink('shoot-calendar', 'Calendar'), 'employee-shoots');
-    return `${heading('My Dashboard', e(actor().name) + ' · ' + e(actor().role), '', dayLabel(today()) + ' · IST')}
+    const footage = state().footageChecks.filter((item) => ['assigned', 'returned', 'incident'].includes(item.status));
+    const taskRows = (items, message) => items.length ? items.slice(0, 4).map((task) => `<article class="hr-entry">
+      <div><button type="button" class="hr-title-button" data-action="details" data-id="${task.id}">${e(task.title)}</button>
+        <p class="hr-muted">${task.is_unscheduled ? 'Flexible timing' : dayLabel(day(task.start_at)) + ' · ' + time(task.start_at) + ' IST'}</p>
+        ${task.delivery_due_at ? `<p class="hr-muted">Delivery ${dayLabel(day(task.delivery_due_at))} · ${time(task.delivery_due_at)} IST</p>` : ''}
+      </div>${task.priority ? tag('Priority', 'peach') : ''}</article>`).join('') : empty(message);
+    const work = workRows(actor().id, date, 3);
+    return `${heading('My Dashboard', e(actor().name) + ' · ' + e(actor().role), '', dayLabel(date) + ' · IST')}
       ${guideIntro}
-      <div class="hr-dashboard employee-dashboard">
+      <div class="hr-dashboard employee-dashboard employee-daily-desk">
         ${clockCard()}
-        ${panel('Work priorities', todayActions(tasks, now), viewLink('daily-plans', 'Daily plans'), 'employee-priorities')}
-        ${focus}
-        ${panel('My tasks', tasks.length ? tasks.slice(0, 4).map((task) => `<article class="hr-entry">
-          <div><button type="button" class="hr-title-button" data-action="details" data-id="${task.id}">${e(task.title)}</button>
-            <p class="hr-muted">${dayLabel(day(task.start_at))} · ${time(task.start_at)}</p></div>${task.priority ? tag('Priority', 'peach') : ''}</article>`).join('') :
-          empty('No open tasks.'), viewLink('task-board', 'All tasks'), 'employee-tasks')}
-        ${attendanceSummary()}
-        ${panel('Holidays', availableHolidays.length ? holidaysList(availableHolidays) : empty('No upcoming holidays.'), viewLink('leave', 'Holiday list'))}
-        ${panel('Leave', leaveBalance(), button('Apply', 'leave-request', 'calendar-plus'))}
-        ${panel('My records', recordsSummary(), button('Private notepad', 'profile', 'clipboard-list'), 'hr-span')}
-        ${panel('Today’s work', workRows(actor().id, today(), 4), viewLink('work-log', 'Open log'), 'hr-span')}
-        ${panel('Payroll', paySummary(payslips), viewLink('payroll', 'Payslips'), 'hr-span')}
-        ${panel('Announcements', announcementRows(state().announcements.slice(0, 2)), viewLink('announcements', 'All updates'), 'hr-full')}
+        ${panel('Work priorities', todayActions(open, now), viewLink('daily-plans', 'Open daily plans'), 'employee-priorities')}
+        ${panel('Today’s tasks', taskRows(todays, 'No tasks scheduled for today.'), viewLink('task-board', 'All tasks'), 'hr-span')}
+        ${panel('Upcoming shoots', shootRows(shoots.slice(0, 4)), viewLink('shoot-calendar', 'Calendar'), 'hr-span')}
+        ${upcoming.length ? panel('Upcoming tasks', taskRows(upcoming, ''), viewLink('schedule', 'My schedule'), 'hr-span') : ''}
+        ${footage.length ? panel('Footage to verify', footage.slice(0, 4).map((item) => `<article class="hr-entry">
+          <div><strong>${e(item.shoot_title)}</strong><p class="hr-muted">${e(item.shoot_location)}</p></div>
+          ${item.status === 'returned' ? tag('Returned', 'sand') : item.status === 'incident' ? tag('Issue reported', 'peach') : tag('Assigned', 'sage')}</article>`
+        ).join(''), viewLink('footage', 'Submit footage verification'), 'hr-span') : ''}
+        ${panel('Requests and records', `<ul class="employee-shortcuts">
+          <li>${viewLink('attendance', 'Attendance and time corrections')}</li>
+          <li>${viewLink('leave', 'Leave requests and holidays')}</li>
+          <li>${viewLink('payroll', 'My payslips')}</li>
+          <li>${viewLink('notifications', 'Notifications')}</li>
+        </ul>`, button('My profile', 'profile', 'user-round'), 'hr-span')}
+        ${panel('Today’s work log', work, viewLink('work-log', 'Log work'), 'hr-span')}
+        ${state().announcements.length ? panel('Announcements', announcementRows(state().announcements.slice(0, 2)),
+          viewLink('announcements', 'All updates'), 'hr-full') : ''}
       </div>`;
   }
 
@@ -584,7 +544,7 @@ export function createHrViews(ui) {
   }
 
   const actions = {
-    'print-attendance': () => printReport({
+    'print-attendance': () => manager() && printReport({
       title: 'Attendance and working hours', ...attendancePrintScope, source: document.querySelector('#attendance-print'),
     }),
     'print-calendar': () => calendarPrint?.(),

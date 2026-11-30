@@ -2,7 +2,7 @@
 
 ## Try the workspace on Windows
 
-Install Git and Node.js 24, open PowerShell, then run these commands from the reviewed checkout. Use the exact `v1.0.0-rc.2` tag for controlled office acceptance. [Release notes](docs/RELEASE_NOTES.md)
+Install Git and Node.js 24, open PowerShell, then run these commands from the reviewed checkout. Use the exact `v1.0.0-rc.3` tag for controlled office acceptance. [Release notes](docs/RELEASE_NOTES.md)
 
 ```powershell
 .\scripts\setup-office.ps1 -CheckOnly

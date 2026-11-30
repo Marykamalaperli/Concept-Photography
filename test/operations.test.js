@@ -90,7 +90,7 @@ test('dated work policies preserve prior worksheets and configured evidence is e
   const { db, signIn } = await fixture(t);
   let manager = await signIn('owner');
   let staff = await signIn('editor');
-  const report = (date) => staff('worksheet', { date, period: 'day' });
+  const report = (date) => manager('worksheet', { date, period: 'day', employeeId: 2 });
   const row = ({ days }) => days[0];
   assert.equal(row(await report('2026-11-27')).required, 480 * minute);
   await manager('hr/settings', { weekOff: 0, monthlyLeave: 2, effectiveFrom: '2026-11-28', requiredMinutes: 360,
@@ -248,7 +248,9 @@ test('work periods, worksheet access and ending a shift without GPS use actual r
   const trip = await staff('attendance/period', { action: 'start', kind: 'travel', taskId: shoot.id });
   await db.run('INSERT INTO attendance_gaps (attendance_id, start_at) VALUES (?, ?)', shift.id, now - 5 * minute);
   await assert.rejects(staff('worksheet', { date, period: 'day', employeeId: 3 }), { status: 403 });
-  const review = await staff('attendance', { action: 'end-shift', shiftId: shift.id });
+  const ended = await staff('attendance', { action: 'end-shift', shiftId: shift.id });
+  assert.deepEqual(ended, { status: 'recorded' });
+  const review = await db.get('SELECT * FROM shift_reviews WHERE attendance_id = ?', shift.id);
   assert.equal(review.location_unverified, 1);
   assert.equal(review.status, 'pending');
   assert.ok(review.next_plan_day);
@@ -258,18 +260,18 @@ test('work periods, worksheet access and ending a shift without GPS use actual r
   assert.equal(recorded.resume_pending, 0);
   assert.ok((await db.get('SELECT end_at FROM work_periods WHERE id = ?', trip.id)).end_at);
   assert.ok((await db.get('SELECT resolved_at FROM attendance_gaps WHERE attendance_id = ?', shift.id)).resolved_at);
-  assert.equal((await staff('attendance', { action: 'end-shift', shiftId: shift.id })).id, review.id);
+  assert.deepEqual(await staff('attendance', { action: 'end-shift', shiftId: shift.id }), ended);
   await assert.rejects(staff('attendance/review-shift', { id: review.id, status: 'accepted', note: 'Recorded' }), { status: 403 });
   await manager('attendance/review-shift', { id: review.id, status: 'accepted', note: 'Reviewed by the office' });
-  await staff('worksheet/remark', { date, remark: '=example' });
+  await assert.rejects(staff('worksheet/remark', { date, remark: '=example' }), { status: 403 });
   await manager('worksheet/remark', { date, employeeId: 2, remark: 'Same day review' });
   const sheet = await manager('worksheet', { date, period: 'day', employeeId: 2 });
-  assert.deepEqual(sheet.remarks.map((row) => row.scope).sort(), ['admin', 'employee']);
+  assert.deepEqual(sheet.remarks.map((row) => row.scope), ['admin']);
   assert.equal(sheet.reviews[0].status, 'accepted');
   assert.ok(sheet.days[0].actual >= 60 * minute && sheet.days[0].actual < 80 * minute);
   assert.equal(sheet.days[0].extraTravel, 0);
   assert.equal(sheet.corrections.length, 0);
-  assert.ok((await staff('worksheet', { date, period: 'month' })).days.length >= 1);
+  await assert.rejects(staff('worksheet', { date, period: 'month' }), { status: 403 });
 });
 
 
@@ -298,24 +300,23 @@ test('attendance does not return precise device fixes to employees or in workshe
   const recorded = JSON.stringify({ label: 'Location recorded' });
   await manager('office', pin);
   const shift = await staff('attendance', { action: 'in', location: { ...fix, capturedAt: now } });
-  assert.equal(shift.in_location, recorded);
+  assert.equal(Object.hasOwn(shift, 'in_location'), false);
   assert.equal(JSON.parse(shift.site).latitude, pin.latitude);
   t.mock.timers.setTime(now + minute);
   await assert.rejects(other('attendance', { action: 'out', shiftId: shift.id, location: { ...fix, capturedAt: Date.now() } }), { status: 409 });
   const departure = await staff('attendance', { action: 'out', shiftId: shift.id, location: { ...fix, capturedAt: Date.now() } });
-  assert.equal(departure.out_location, recorded);
+  assert.equal(Object.hasOwn(departure, 'out_location'), false);
   const state = await staff('state');
-  assert.equal(state.attendance[0].in_location, recorded);
-  assert.equal(state.attendance[0].out_location, recorded);
+  assert.deepEqual(state.attendance, []);
+  assert.deepEqual(state.personalAttendance, [{ date: studioDay(now), in: now, out: now + minute }]);
   assert.equal((await other('state')).attendance.length, 0);
   const report = { date: studioDay(now), period: 'day', employeeId: 2 };
   await assert.rejects(other('worksheet', report), { status: 403 });
-  for (const call of [staff, manager]) {
-    const worksheet = await call('worksheet', report);
-    assert.equal(worksheet.attendance[0].in_location, recorded);
-    assert.equal(worksheet.attendance[0].out_location, recorded);
-    assert.equal(worksheet.days[0].actual, minute);
-  }
+  await assert.rejects(staff('worksheet', report), { status: 403 });
+  const worksheet = await manager('worksheet', report);
+  assert.equal(worksheet.attendance[0].in_location, recorded);
+  assert.equal(worksheet.attendance[0].out_location, recorded);
+  assert.equal(worksheet.days[0].actual, minute);
   assert.deepEqual(JSON.parse((await manager('state')).attendance[0].out_location), fix);
   const persisted = await db.get('SELECT in_location, out_location FROM attendance WHERE id = ?', shift.id);
   assert.deepEqual(JSON.parse(persisted.in_location), fix);
@@ -406,7 +407,8 @@ test('completed shoot allocations use integer paise and never change company boo
   assert.equal(allocations.entries.reduce((sum, row) => sum + row.amount_paise, 0), 10001);
   await assert.rejects(other('revenue/report', { date, period: 'all', employeeId: 2 }), { status: 403 });
   for (const period of ['day', 'week', 'month', 'all']) {
-    const report = await staff('revenue/report', { date, period });
+    await assert.rejects(staff('revenue/report', { date, period }), { status: 403 });
+    const report = await manager('revenue/report', { date, period, employeeId: 2 });
     assert.equal(report.total, 6666);
     assert.equal(report.time, 2 * 60 * minute);
     assert.equal(report.perHour, 3333);
@@ -417,7 +419,7 @@ test('completed shoot allocations use integer paise and never change company boo
   assert.equal((await db.get('SELECT income_paise FROM tasks WHERE id = ?', shoot.id)).income_paise, 10001);
   assert.ok((await manager('operations/audit')).some((row) => row.subject === 'revenue allocation'));
   await manager('revenue/save', { shootId: shoot.id, allocations: [] });
-  assert.equal((await staff('revenue/report', { date, period: 'all' })).total, 0);
+  assert.equal((await manager('revenue/report', { date, period: 'all', employeeId: 2 })).total, 0);
 });
 
 test('project access, client categories and financial history follow project assignments', async (t) => {
@@ -501,7 +503,8 @@ test('offline departures reconcile once and preserve conflicting attendance evid
   assert.equal(recorded.clock_out, request.reportedAt);
   assert.equal(recorded.out_reason, 'offline-reported');
   assert.equal(recorded.out_location, null);
-  assert.equal((await staff('state')).shiftReviews[0].location_unverified, 1);
+  assert.equal((await manager('state')).shiftReviews[0].location_unverified, 1);
+  assert.equal(Object.hasOwn(await staff('state'), 'shiftReviews'), false);
   const next = await db.get(`
     INSERT INTO attendance(employee_id, clock_in, in_location, site, last_verified_at)
     VALUES (2, ?, '{}', '{}', ?) RETURNING id
