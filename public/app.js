@@ -1,4 +1,5 @@
 import { createAuditViews } from './audit-views.js';
+import { createNotificationViews } from './notification-views.js';
 import { printReport } from './print-report.js';
 import { createHelpViews } from './help-views.js';
 import { showInstallStatus, watchWorkspaceUpdates } from './pwa.js';
@@ -1043,31 +1044,19 @@ async function prepareMobileAlerts() {
   if (mobileDevice === device && page === 'notifications' && actor()) render();
 }
 
+const notificationViews = createNotificationViews({ actionButton, e, empty, heading, tag, tile, viewLink, today, day, time, shortDate });
+
 function notificationsPage() {
-  const notices = reminders();
-  const operations = state.operationNotices;
-  const mobile = mobileAlertControls();
-  return `${heading('Notifications', '', [...notices, ...operations].some((notice) => !notice.read_at) ?
-    actionButton('Mark all read', 'read', 'check-check', 'secondary') : '')}
-    <div class="notification-layout"><div class="stack">
-    <section class="panel">
-      <div class="panel-head"><h2>Schedule reminders</h2></div>
-      ${notices.length ? notices.map((notice) => `<div class="notice-row">
-        ${tile('bell', 'peach')}<div><h3>${e(notice.title)}</h3>
-        <p>Scheduled for ${shortDate.format(notice.start_at)} at ${time(notice.start_at)} IST</p></div>${notice.read_at ? '' : tag('Unread', 'peach')}
-      </div>`).join('') : empty('No reminders yet.')}
-    </section>
-    <section class="panel"><div class="panel-head"><h2>Assignments and approvals</h2></div>
-      ${operations.length ? operations.map((notice) => {
-        const task = state.tasks.find((item) => item.id === notice.task_id);
-        const canChange = task && task.category !== 'Photo shoot' && !task.completed_at && task.work_state !== 'review';
-        return `<div class="notice-row">${tile('bell', 'peach')}<div><h3>${e(notice.title)}</h3>
-          <p>${e(notice.message)}</p><p>${shortDate.format(notice.created_at)} · ${time(notice.created_at)} IST</p></div>
-          <div class="card-actions">${notice.read_at ? '' : tag('Unread', 'peach')}
-            ${canChange && notice.title === 'Task finishes soon' ? actionButton('Request time extension', 'task-change', 'clock-3', 'secondary', task.id) :
-              task ? actionButton('View task', 'details', 'arrow-right', 'secondary', task.id) : ''}</div></div>`;
-      }).join('') : empty('No assignment or approval notifications yet.')}
-    </section></div>${deviceChecks(mobile)}</div>`;
+  return notificationViews.page({
+    reminders: reminders(), operations: state.operationNotices, announcements: state.announcements, tasks: state.tasks,
+    routes: {
+      attendance: ['attendance', 'Open attendance'],
+      approvals: manager() ? ['approvals', 'Open approvals'] : ['daily-plans', 'Open daily plans'],
+      footage: ['footage', 'Open footage storage'],
+      tasks: ['task-board', 'Open tasks'],
+    },
+    devices: deviceChecks(mobileAlertControls()),
+  });
 }
 
 const helpViews = createHelpViews({ actor, manager, heading, viewLink, actionButton, render });
@@ -1246,6 +1235,7 @@ function clearWorkspace(info) {
   hrViews?.reset();
   operationsViews.reset();
   worksheetViews.reset();
+  notificationViews.reset();
   revenueViews.reset();
   projectViews.reset();
   scopedViews.reset();
@@ -2618,6 +2608,12 @@ document.addEventListener('change', (event) => {
   if (input.id === 'client-search') {
     clientSearch = input.value.trim();
     clientPage = 0;
+    render();
+    document.getElementById(input.id)?.focus();
+    return;
+  }
+  if (Object.hasOwn(notificationViews.filters, input.id)) {
+    notificationViews.filters[input.id](input.value);
     render();
     document.getElementById(input.id)?.focus();
     return;
