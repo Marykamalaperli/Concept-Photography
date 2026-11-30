@@ -82,3 +82,11 @@ The intermediate captures showed cramped break controls and a large full-width l
 - Branded reports print on A4 with the Concept mark, reporting period, IST generation time, repeated table headings and page numbering in supported browsers. Finance numbers use aligned Indian currency and worksheet columns split over companion tables.
 
 [Theme and mobile verification](UX_RELEASE_VERIFICATION.md)
+
+## Navy and blue brand branch
+
+The design tokens use Deep Navy `#1B365D`, Ocean Blue `#005A9C`, Sky Blue `#60C1E5` and Ice Blue `#A0E0EF`. The light palette uses cool, near-white surfaces and navy text. Dark mode uses layered navy surfaces, light text and sky-blue links. Both modes use Ocean Blue for primary actions. Accessible semantic colors distinguish alerts, success and warnings. The company mark and photography retain their original artwork.
+
+The launcher, sign-in, workspace, mobile navigation, calendars, charts and offline page share the same palette. A4 reports use white surfaces, navy headings and an ocean-blue document rule. Chart legends pair color with a dashed treatment for the comparison series, and exact values remain available in tables.
+
+The font tokens are centralized. Authentic NOHEMI files and the accompanying license are needed before the font replacement can be verified. [Typography and licenses](FONT_LICENSES.md)

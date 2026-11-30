@@ -227,3 +227,12 @@ All frontend verification uses a temporary SQLite rehearsal. The redesign starts
 | Physical monitoring | Test check-in, auto-return opt-out and the end of location monitoring on Android and iPhone during office acceptance. |
 
 [Candidate](https://github.com/Marykamalaperli/Concept-Photography/tree/v1.0.0-rc.3) · [Security audit](SECURITY_AUDIT.md#confidential-employee-insights)
+
+## Coordinated brand transformation
+
+| Requirement | Verification |
+| --- | --- |
+| Exact four-color palette | Shared CSS tokens apply to both themes, the launcher, mobile controls, charts and print. |
+| PWA and print | The manifest and offline page use the blue palette. Existing company brand assets and role restrictions carry through. |
+| Global NOHEMI | Pending the designer’s authentic files and accompanying license. The branch centralizes existing font assignments. |
+| Release coordination | Brand verification and font completion gate the RC.3 tag. [Branch tracker](BRANCH_TRACKER.md) |

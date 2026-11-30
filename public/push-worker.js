@@ -1,4 +1,4 @@
-const cacheName = 'concept-offline-v4';
+const cacheName = 'concept-offline-v5';
 const offlinePage = new URL('offline.html', self.registration.scope);
 const offlineFiles = ['theme.js', 'access.css', 'brand-mark.png'].map((path) => new URL(path, self.registration.scope).href);
 

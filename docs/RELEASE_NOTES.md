@@ -10,6 +10,10 @@ Use this candidate for controlled office rehearsal. [Candidate tag](https://gith
 
 [Security and role boundaries](SECURITY_AUDIT.md#confidential-employee-insights) · [Operations](OPERATIONS.md#confidential-employee-insights)
 
+## Coordinated blue branding
+
+The separate design branch applies the supplied navy and blue tokens to the public launcher, workspace, mobile appearance and printable reports. Typography completion depends on receiving the authentic NOHEMI files and license. The combined release will be tagged after both feature branches pass verification. [Typography and licenses](FONT_LICENSES.md)
+
 ## v1.0.0-rc.2
 
 This release candidate is for controlled Windows office acceptance. Record the full SHA from the published tag when starting the rehearsal. [Candidate tag](https://github.com/Marykamalaperli/Concept-Photography/tree/v1.0.0-rc.2) · [Integration Actions](https://github.com/Marykamalaperli/Concept-Photography/actions?query=branch%3Aself-hosted-workspace-migration)

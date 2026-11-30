@@ -9,11 +9,12 @@ function browser(saved, systemDark) {
   const documentListeners = {};
   const windowListeners = {};
   const root = { dataset: {} };
+  const meta = { setAttribute(_name, color) { this.color = color; } };
   const field = { value: '', matches: (selector) => selector === 'select[data-appearance]' };
   const system = { matches: systemDark, addEventListener: (_event, handler) => { system.change = handler; } };
   runInNewContext(script, {
     document: {
-      documentElement: root, querySelector: () => null, querySelectorAll: () => [field],
+      documentElement: root, querySelector: () => meta, querySelectorAll: () => [field],
       addEventListener: (event, handler) => { documentListeners[event] = handler; },
     },
     localStorage: {
@@ -23,16 +24,18 @@ function browser(saved, systemDark) {
     matchMedia: () => system,
     addEventListener: (event, handler) => { windowListeners[event] = handler; },
   });
-  return { root, field, documentListeners, windowListeners, system, saved: () => saved };
+  return { root, meta, field, documentListeners, windowListeners, system, saved: () => saved };
 }
 
 test('the appearance bootstrap restores overrides and follows the system when selected', () => {
   const page = browser('light', true);
   assert.equal(page.root.dataset.theme, 'light');
+  assert.equal(page.meta.color, '#1b365d');
   page.field.value = 'system';
   page.documentListeners.change({ target: page.field });
   assert.equal(page.saved(), 'system');
   assert.equal(page.root.dataset.theme, 'dark');
+  assert.equal(page.meta.color, '#142b49');
   page.system.matches = false;
   page.system.change();
   assert.equal(page.root.dataset.theme, 'light');

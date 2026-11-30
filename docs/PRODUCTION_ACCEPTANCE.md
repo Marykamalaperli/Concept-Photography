@@ -55,3 +55,9 @@ Development evidence comes from temporary SQLite databases and simulated browser
 - [ ] Generate a weekly report at an agreed IST time, restart the rehearsal server across the cutoff and check for one report and one in-app notice per administrator. Compare weekly and monthly worked minutes with the approved source rows.
 - [ ] Add a confidential synthetic note and confirm it appears in the administrator view and access audit. Print and export the weekly summary and verify it contains only ordinary worksheet remarks. Confirm any separately shared feedback reaches only the employee’s account.
 - [ ] Review the new layout in Light, Dark and System appearance on the actual phones. Test the attendance correction form and report filters with keyboard or the device screen reader.
+
+## Coordinated brand checks
+
+- [ ] Verify the tagged candidate in Light, Dark and System appearance using the actual Android and iPhone home-screen install. Check the banner and dock, GPS status and outdoor readability.
+- [ ] Inspect an A4 worksheet, weekly report and payslip for navy headings, legible amounts and correctly rendered ₹. Confirm the documented local font files are licensed and the actual NOHEMI family renders in the browser.
+- [ ] Compare the public launcher’s verified Lighthouse report and office sign-in measurements. [Typography and licenses](FONT_LICENSES.md)

@@ -19,3 +19,7 @@ The npm lockfile pins the library versions. Review its transitive dependencies a
 Target additional software subscription cost is ₹0 with suitable existing hardware and connectivity. Hardware, power, ISP fees, public DNS and domain renewal, storage, and maintenance depend on the office.
 
 The lockfile’s optional push dependencies are `agent-base`, `asn1.js`, `bn.js`, `debug`, `http_ece`, `https-proxy-agent`, `jwa`, `jws`, `minimist`, `ms`, `safe-buffer`, and `safer-buffer` under MIT. `inherits` and `minimalistic-assert` use ISC, `buffer-equal-constant-time` uses BSD‑3‑Clause, and `ecdsa-sig-formatter` uses Apache‑2.0. The platform esbuild packages use MIT. These packages require no separate accounts, subscriptions or API credits. Preserve their notices when redistributing.
+
+## Brand and type delivery
+
+The blue palette uses local CSS and existing local brand assets. The launcher’s theme initialization uses its bundled script. The workspace continues to host fonts locally. NOHEMI’s license must be verified before the authentic assets are included in the app or launcher. [Typography and licenses](FONT_LICENSES.md)
