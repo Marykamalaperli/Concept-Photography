@@ -16,7 +16,7 @@ Use a fresh Windows rehearsal checkout, a new SQLite path and synthetic accounts
 
 ## 2. Real accounts and employee devices
 
-- [ ] Provision the first administrator in the office database using `npm.cmd run create-local-admin -- ADMIN-EMAIL`. Log in and confirm access to employees, settings, finance, projects, and audit. Create a limited rehearsal employee and verify sign-in, sign-out, deactivation, password reset, and access revocation in an existing session.
+- [ ] Provision the first administrator in the office database using `npm.cmd run create-local-admin`. Log in and confirm access to employees, settings, finance, projects, and audit. Create a limited rehearsal employee and verify sign-in, sign-out, deactivation, password reset, and access revocation in an existing session.
 - [ ] Sign in with one authorized real administrator and one authorized real employee after importing the verified copy. Check current schedules, assignments, history and the account's own worksheet. Confirm a delegate can see an assigned project's records and loses access when the grant is removed.
 - [ ] Install the website from Chrome on Android and from Safari's Share menu on iPhone. Test both the installed app and the browser, then check navigation, calendar, large text, VoiceOver or TalkBack, and a representative employee workflow with a keyboard or assistive technology.
 - [ ] In the employee portal, skip and resume the optional Help guide. Change the appearance and reopen the workspace on the same device. Confirm onboarding leaves attendance, schedules and tasks immediately accessible. Check focus, text enlargement and touch targets using the office devices.
@@ -57,3 +57,15 @@ Development evidence comes from temporary SQLite databases and simulated browser
 - [ ] Generate a weekly report at an agreed IST time, restart the rehearsal server across the cutoff and check for one report and one in-app notice per administrator. Compare weekly and monthly worked minutes with the approved source rows.
 - [ ] Add a confidential synthetic note and confirm it appears in the administrator view and access audit. Print and export the weekly summary and verify it contains only ordinary worksheet remarks. Confirm any separately shared feedback reaches only the employee’s account.
 - [ ] Review the new layout in Light, Dark and System appearance on the actual phones. Test the attendance correction form and report filters with keyboard or the device screen reader.
+
+
+## RC.4 accounts and clean data
+
+- [ ] In an isolated clean persistent installation, run the data inspection after local provisioning. Verify precisely one employee account, intended administrator identity and zero business rows. Repeat provisioning and confirm the existing password still works until the first required change.
+- [ ] Complete first-login password replacement, profile confirmation and optional company setup. Verify admin security settings on desktop and phone.
+- [ ] Create an employee and share a generated credential privately. Confirm the employee replaces it and sees their own attendance, assignments and location disclosure. Verify an employee and delegated reviewer cannot reach confidential management reports.
+- [ ] Reset the employee password, revoke sessions, suspend access, archive the employee, restore the profile and activate it. Verify historical attendance and finance reconcile.
+- [ ] Verify a full backup with attachments, the schema 29 pre-migration snapshot, and restoration to an isolated path. Check the office font from the original archive on the Windows installation.
+- [ ] Run recovery on a synthetic administrator account only. Verify the old password and sessions fail afterward and test subsequent sign-in and password replacement.
+
+[Windows commands](WINDOWS_ACCOUNT_ROLLOUT.md) · [Accounts guide](ACCOUNT_MANAGEMENT.md)

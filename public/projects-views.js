@@ -21,7 +21,7 @@ export function createProjectViews(ui) {
       </div>
       ${matches.length ? table('Projects', ['Project', 'Category', 'Client', 'Actions'], matches.map((row) =>
         [e(row.name), e(row.category), e(row.client_name), actionButton('View project', 'project-detail', 'arrow-right', 'secondary', row.id)])) :
-        empty(all.length ? 'No projects match your filters.' : 'No projects to display.')}</section>`;
+        empty(all.length ? 'No projects match your filters.' : 'No projects added yet. Create a project to organize upcoming work.')}</section>`;
   }
 
   function form(project, clients = state().clients) {

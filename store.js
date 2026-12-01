@@ -1,3 +1,4 @@
+import { accountSchemaVersion, installAccountSchema } from './lib/account-schema.js';
 import { installOfflineWork } from './lib/offline-work.js';
 import { installRetentionPolicies } from './lib/retention.js';
 import { installBusinessSettings } from './lib/business-settings.js';
@@ -76,15 +77,6 @@ export function openStore(db) {
         ALTER TABLE employees ADD COLUMN password_hash TEXT;
         ALTER TABLE employees ADD COLUMN archived INTEGER NOT NULL DEFAULT 0;
         UPDATE employees SET is_admin = 0;
-        UPDATE employees SET archived = 1
-          WHERE (id, email, role, color) IN (
-            (1, 'alex.morgan@example.com', 'Studio Manager', 'peach'),
-            (2, 'jamie.chen@example.com', 'Lead Photographer', 'lavender'),
-            (3, 'priya.sharma@example.com', 'Photo Editor', 'sage'),
-            (4, 'jordan.lee@example.com', 'Studio Assistant', 'sand'),
-            (5, 'taylor.brooks@example.com', 'Photographer', 'rose')
-          );
-        DELETE FROM office WHERE name = 'Main studio · Sample' AND latitude = 17.385 AND longitude = 78.4867;
         ALTER TABLE office ADD COLUMN maps_url TEXT;
         CREATE TABLE auth_sessions (
           token_hash TEXT PRIMARY KEY, employee_id INTEGER NOT NULL REFERENCES employees(id),
@@ -368,5 +360,6 @@ export function openStore(db) {
   if (db.prepare('PRAGMA user_version').get().user_version < 26) installOfflineWork(db);
   if (db.prepare('PRAGMA user_version').get().user_version < 27) installRetentionPolicies(db);
   if (db.prepare('PRAGMA user_version').get().user_version < 28) installInsightsSchema(db);
+  if (db.prepare('PRAGMA user_version').get().user_version < accountSchemaVersion) installAccountSchema(db);
   return db;
 }

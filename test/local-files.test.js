@@ -63,7 +63,7 @@ test('private uploads enforce scope, protect completion evidence and restore ori
     assert.equal(response.status, 200);
     return response.headers.get('set-cookie').split(';')[0];
   };
-  const [staff, manager, stranger] = await Promise.all([signIn('editor'), signIn('manager'), signIn('unassigned')]);
+  let [staff, manager, stranger] = await Promise.all([signIn('editor'), signIn('manager'), signIn('unassigned')]);
   const upload = (kind, cookie, body = fileBytes, headers = {}, record = 1) => api('files?kind=' + kind + '&record=' + record, {
     method: 'POST', headers: { cookie, 'content-type': 'application/octet-stream',
       'x-file-name': encodeURIComponent('Test evidence.png'), ...headers }, body,
@@ -105,6 +105,8 @@ test('private uploads enforce scope, protect completion evidence and restore ori
     assert.equal((await json('task-action', staff, { taskId: reviewTask.id, action, report: 'Private project evidence', fileId: reviewFile.id })).status, 200);
   }
   assert.equal((await json('roles/assign', manager, { employeeId: 3, role: 'Studio Assistant' })).status, 200);
+  assert.equal((await api('files/' + reviewFile.id, { headers: { cookie: stranger } })).status, 401);
+  stranger = await signIn('unassigned');
   assert.equal((await json('roles', manager, { role: 'Studio Assistant', permissions: ['review-tasks'] })).status, 200);
   assert.equal((await api('files/' + reviewFile.id, { headers: { cookie: stranger } })).status, 404);
   assert.equal((await json('scopes', manager, { kind: 'project', employeeId: 3, recordId: project.id, enabled: true })).status, 200);

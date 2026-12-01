@@ -1,4 +1,13 @@
-# Concept Photography v1.0.0-rc.3
+# Concept Photography v1.0.0-rc.4
+
+Use this candidate for controlled office rehearsal. [Candidate tag](https://github.com/Marykamalaperli/Concept-Photography/tree/v1.0.0-rc.4)
+
+- Fresh workspaces start with empty business tables and the locally provisioned primary Super Administrator. First sign-in requires a new password and profile confirmation. Authorized local recovery targets the existing administrator by email.
+- The employee directory provides search, filters, profile sections and auditable account actions. Invitations support generated temporary passwords and a one-time credential handover. Suspension, deactivation and archiving retain historical records.
+- Schema 29 adds account metadata, onboarding flags, case-insensitive employee identifiers and installation provenance. Startup verifies a SQLite snapshot before migrating existing data. The temporary rehearsal uses an exclusively created file on loopback.
+- Signature black and yellow, locally installed NOHEMI, scoped permissions and administrator-only analytics carry forward. [Account management](ACCOUNT_MANAGEMENT.md) · [Windows rollout](WINDOWS_ACCOUNT_ROLLOUT.md)
+
+## v1.0.0-rc.3
 
 Use this candidate for controlled office rehearsal. [Candidate tag](https://github.com/Marykamalaperli/Concept-Photography/tree/v1.0.0-rc.3) · [Office acceptance](PRODUCTION_ACCEPTANCE.md)
 

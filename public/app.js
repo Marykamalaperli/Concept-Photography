@@ -1,3 +1,4 @@
+import { createAccountViews, generateTemporaryPassword } from './account-views.js';
 import { createInsightViews } from './insight-views.js';
 import { createAuditViews } from './audit-views.js';
 import { createNotificationViews } from './notification-views.js';
@@ -144,6 +145,9 @@ let locationCheck = '';
 let clientSearch = '';
 let clientPage = 0;
 let financeMonth = '';
+let accountSetupInfo;
+let accountSetupLoading = false;
+let accountSetupFailed = false;
 
 const e = (value) => String(value ?? '').replace(/[&<>"']/g, (char) => ({
   '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -153,6 +157,7 @@ const tile = (name, color) => `<span class="tile ${color}">${icon(name)}</span>`
 const employee = (id) => state.employees.find((person) => person.id === id);
 const actor = () => state.actor ?? employee(actorId);
 const manager = () => Boolean(actor()?.is_admin);
+const needsAccountSetup = (person = actor()) => Boolean(person?.password_change_required || person?.profile_setup_required);
 const latestShift = () => state.attendance.find((shift) => shift.employee_id === actorId);
 const checkInShoots = () => availableShoots(state.tasks.filter((task) => !task.is_open), actorId, Date.now(), state.hrSettings);
 const shootIds = () => checkInShoots().map((task) => task.id).join(',');
@@ -351,6 +356,7 @@ function loginPage() {
   stopTracking();
   mobileMenu = false;
   syncMobileMenu();
+  document.body.classList.remove('setting-up');
   document.body.classList.add('signed-out');
   sidebar.innerHTML = '';
   topbar.innerHTML = '';
@@ -470,6 +476,9 @@ function dashboard() {
       ['Plans and requests to review', reviews],
       ['Payments due', money(outstanding)],
     ])}
+    ${state.company && !state.company.checklist_dismissed ? `<section class="panel setup-banner">
+      <div><h2>Set up the office workspace</h2><p>Set attendance locations and work policies, then add your first employee.</p></div>
+      ${actionButton('Open setup checklist', 'company-checklist', 'list', 'secondary')}</section>` : ''}
     <div class="studio-dashboard">
       <section class="panel studio-attention">
         <div class="panel-head"><h2>Needs attention</h2>${attention.length ? `<span class="attention-total">${attention.length} ${attention.length === 1 ? 'category' : 'categories'}</span>` : ''}</div>
@@ -488,8 +497,10 @@ function dashboard() {
       </section>
       <section class="panel studio-cash">
         <div class="panel-head"><div><h2>Cash position</h2><p>${new Intl.DateTimeFormat('en-IN', { month: 'long', year: 'numeric', timeZone: zone }).format(now)}</p></div>${viewLink('finances', 'View finances')}</div>
-        <dl class="balance-list"><div class="cash-key"><dt>${received < expenses ? 'Cash loss' : 'Cash profit'}</dt><dd>${money(received - expenses)}</dd></div>
-        <div><dt>Receipts</dt><dd>${money(received)}</dd></div><div><dt>Expenses</dt><dd>${money(expenses)}</dd></div></dl>
+        ${state.payments.some((item) => item.paid_on.startsWith(month)) || state.expenses.some((item) => item.spent_on.startsWith(month)) ?
+          `<dl class="balance-list"><div class="cash-key"><dt>${received < expenses ? 'Cash loss' : 'Cash profit'}</dt><dd>${money(received - expenses)}</dd></div>
+          <div><dt>Receipts</dt><dd>${money(received)}</dd></div><div><dt>Expenses</dt><dd>${money(expenses)}</dd></div></dl>` :
+          empty('No transactions recorded for this month.') }
       </section>
       ${officeCard()}
     </div>`;
@@ -585,33 +596,13 @@ function table(caption, columns, rows) {
     `<tr>${row.map((cell) => `<td>${cell}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
 }
 
-function calendarFeedStatus(employeeId) {
-  const feed = state.calendarFeeds?.find((item) => item.employee_id === employeeId);
-  if (!feed) return tag('No link', 'neutral');
-  if (!feed.last_read_at) return tag('Link created', 'sand');
-  return `<span>Feed accessed</span><small>${shortDate.format(feed.last_read_at)} · ${time(feed.last_read_at)} IST</small>`;
-}
+const accountViews = createAccountViews({
+  e, heading, empty, tag, avatar, table, action: actionButton, link: viewLink, openDialog, form: entryForm,
+  day, time, state: () => state, actor,
+});
 
 function teamPage() {
-  const staff = state.employees.filter((person) => !person.is_admin);
-  const rows = staff.map((person) => [
-    `<div class="inline">${avatar(person)}<div><strong>${e(person.name)}</strong><small>${e(person.role)}</small></div></div>`,
-    e(person.email),
-    e(person.phone || '—'),
-    person.deactivated ? tag('Inactive', 'neutral') : person.has_login ? tag('Login set', 'sage') : tag('Credentials needed', 'sand'),
-    ...(state.calendarFeeds ? [calendarFeedStatus(person.id)] : []),
-    shiftFor(person.id) ? tag('Clocked in', 'sage') : tag('Clocked out', 'neutral'),
-    state.tasks.filter((task) => assignedTo(task, person.id) && !task.completed_at && task.shoot_status === 'booked').length,
-    `<div class="card-actions">${actionButton('Edit employee', 'edit-employee', 'pencil', 'secondary', person.id)}
-      ${actionButton('Employee Insights', 'insight-person', 'chart-no-axes-combined', 'secondary', person.id)}
-      ${actionButton('Access role', 'assign-access-role', 'shield', 'secondary', person.id)}
-      ${actionButton('Client and project access', 'scope-access', 'folder-lock', 'secondary', person.id)}
-      ${actionButton('Profile photos', 'profile-files', 'image', 'secondary', person.id)}</div>`,
-  ]);
-  return `${heading('Employees', 'Manage profiles and sign-in credentials.', `<div class="card-actions">
-     ${actionButton('Role permissions', 'role-permissions', 'shield', 'secondary')}
-    ${actionButton('Access history', 'access-audit', 'list', 'secondary')}${actionButton('Add employee', 'new-employee', 'user-plus')}</div>`)}
-    <section class="panel">${rows.length ? table('Employee directory', ['Employee', 'Sign-in email', 'Mobile', 'Credentials', ...(state.calendarFeeds ? ['Calendar'] : []), 'Attendance', 'Open assignments', 'Actions'], rows) : empty('Add an employee to create their login and assign their first shoot.')}</section>`;
+  return accountViews.directory();
 }
 
 function schedulePage() {
@@ -800,7 +791,7 @@ function clientsPage() {
         (last ? `<div class="card-actions"><span>${clientPage * pageSize + 1}–${Math.min(matches.length, (clientPage + 1) * pageSize)} of ${matches.length}</span>
           ${clientPage > 0 ? actionButton('Previous clients', 'previous-clients', 'arrow-left', 'secondary') : ''}
           ${clientPage < last ? actionButton('Next clients', 'next-clients', 'arrow-right', 'secondary') : ''}</div>` : '') :
-        empty(clientSearch ? 'No clients match your search.' : 'Add a client here or enter their details when scheduling a shoot.')}</section>`;
+        empty(clientSearch ? 'No clients match your search.' : 'No clients added yet. Create your first client or add one while booking a shoot.')}</section>`;
 }
 
 function requestStatus(request) {
@@ -1140,6 +1131,10 @@ function settingsPage() {
   const settings = state.hrSettings;
   return `${heading('Settings', 'Manage studio policies, locations and the tools used to run the office.')}
     <dl class="settings-register panel">
+      <div><dt>Company profile</dt><dd>${e(state.company?.company_name || 'Concept Photography')} · India Standard Time</dd>
+        <dd>${actionButton('Company profile', 'company-profile', 'building-2', 'secondary')} ${actionButton('Office setup checklist', 'company-checklist', 'list', 'secondary')}</dd></div>
+      <div><dt>Administrator security</dt><dd>Manage the administrator email, password and profile photo.</dd>
+        <dd>${actionButton('Edit administrator profile', 'admin-profile', 'user-round', 'secondary')} ${actionButton('Change password', 'change-password', 'key-round', 'secondary')}</dd></div>
       <div><dt>Office locations</dt><dd>${state.office ? e(state.office.name) : 'Office coordinates pending'}</dd>
       <dd>${actionButton('Edit office locations', 'office-location', 'map-pin', 'secondary')}</dd></div>
       <div><dt>Working hours, GPS and approvals</dt><dd>${settings.required_minutes} minutes per day · ${settings.boundary_samples} GPS confirmations</dd>
@@ -1151,7 +1146,7 @@ function settingsPage() {
       <div><dt>Footage storage</dt><dd>Assign the employee responsible for verifying shoot storage.</dd>
         <dd>${viewLink('footage', 'Open footage storage')}</dd></div>
       <div><dt>Retention and backup</dt><dd>Retention periods, backup destinations and HTTPS are configured on the office server.</dd>
-        <dd>${viewLink('audit-history', 'Open audit history')}</dd></div>
+        <dd>${actionButton('Backup and recovery', 'office-backup', 'hard-drive', 'secondary')} ${viewLink('audit-history', 'Open audit history')}</dd></div>
     </dl>`;
 }
 
@@ -1163,9 +1158,46 @@ const pages = {
   work: availableWorkPage, finances: financesPage, attendance: () => hrViews.attendance(), notifications: notificationsPage,
 };
 
+function renderAccountSetup(force = false) {
+  const person = actor();
+  const step = person.password_change_required ? 'account-password' : 'account-confirm';
+  if (main.dataset.view === step && !force && document.body.classList.contains('setting-up')) return;
+  stopTracking();
+  document.body.classList.add('signed-out', 'setting-up');
+  main.dataset.view = step;
+  main.innerHTML = accountViews.initialSetup(person, accountSetupInfo, accountSetupFailed);
+  const title = main.querySelector('h1');
+  title.tabIndex = -1;
+  title.focus({ preventScroll: true });
+  if (!person.password_change_required && !accountSetupInfo && !accountSetupFailed) loadAccountSetupInfo();
+}
+
+async function loadAccountSetupInfo() {
+  if (accountSetupLoading) return;
+  accountSetupLoading = true;
+  accountSetupFailed = false;
+  const version = sessionVersion;
+  try {
+    const details = await request('account/setup');
+    if (sessionVersion !== version) return;
+    accountSetupInfo = details;
+  } catch {
+    if (sessionVersion === version) accountSetupFailed = true;
+  } finally {
+    if (sessionVersion === version) {
+      accountSetupLoading = false;
+      if (needsAccountSetup()) renderAccountSetup(true);
+    }
+  }
+}
+
 function render() {
   if (!actor()) return;
-  document.body.classList.remove('signed-out');
+  if (needsAccountSetup()) {
+    renderAccountSetup();
+    return;
+  }
+  document.body.classList.remove('signed-out', 'setting-up');
   main.dataset.view = page;
   displayedDate = today();
   shownShootIds = shootIds();
@@ -1223,6 +1255,10 @@ async function request(path, body, tag) {
     return await workspaceRequest(path, body, tag);
   } catch (error) {
     if (error.status === 401 && path !== 'login' && session?.actor) clearWorkspace({ actor: null });
+    if (error.status === 428 && session?.actor && !needsAccountSetup()) {
+      const info = await workspaceRequest('session').catch(() => null);
+      if (info && needsAccountSetup(info.actor)) await finishSignIn(info);
+    }
     throw error;
   }
 }
@@ -1272,6 +1308,9 @@ function clearWorkspace(info) {
   offlineStorage = undefined;
   offlineKeyCheck = undefined;
   profileNote = undefined;
+  accountSetupInfo = undefined;
+  accountSetupLoading = accountSetupFailed = false;
+  accountViews.resetFilters();
   workSync = undefined;
   clientSearch = '';
   clientPage = 0;
@@ -1284,6 +1323,7 @@ function clearWorkspace(info) {
 }
 
 async function refresh({ force = false } = {}) {
+  if (needsAccountSetup()) return;
   if (!force && (!session?.actor || loading)) return;
   const version = ++refreshVersion;
   loading = true;
@@ -1333,16 +1373,22 @@ async function refresh({ force = false } = {}) {
 
 export async function finishSignIn({ actor: person }) {
   sessionVersion++;
+  refreshVersion++;
+  loading = false;
   try { localStorage.removeItem(signOutMarker); } catch { /* The new session replaces the previous cookie. */ }
   history.replaceState(null, '', '#dashboard');
   if (!person) {
     await refresh({ force: true });
     return;
   }
+  if (needsAccountSetup(person)) stopTracking();
   session = { actor: person };
   state = { ...initialState(), employees: [person] };
   actorId = person.id;
   snapshot = undefined;
+  stateTag = undefined;
+  accountSetupInfo = undefined;
+  accountSetupLoading = accountSetupFailed = false;
   initialLoadError = false;
   page = 'dashboard';
   render();
@@ -1365,6 +1411,8 @@ async function loadSession() {
     session = info;
     showAuthStatus();
     if (info.actor) {
+      accountSetupInfo = undefined;
+      accountSetupLoading = accountSetupFailed = false;
       state = { ...initialState(), employees: [info.actor] };
       actorId = info.actor.id;
       snapshot = undefined;
@@ -1411,9 +1459,16 @@ function keepFocusInside(event, container) {
   }
 }
 
+function clearHandover() {
+  const secret = dialog.querySelector('#handover-password');
+  if (secret) secret.value = '';
+}
+
 dialog.addEventListener('keydown', (event) => keepFocusInside(event, dialog));
+dialog.addEventListener('cancel', clearHandover);
 dialog.addEventListener('close', () => {
   if (dialog.open) return;
+  clearHandover();
   const opener = dialogOpener;
   dialogOpener = undefined;
   if (!opener) return;
@@ -1437,7 +1492,8 @@ function profileForm({ note, version }) {
       <strong>${e(person.name)}</strong><p>${e(person.role)} · ${e(person.email)}</p>
     </div></div>
     <div class="card-actions profile-controls">${actionButton('Change password', 'change-password', 'key-round', 'secondary')}
-      ${actionButton('Profile photos', 'profile-files', 'image', 'secondary', actorId)}</div>
+      ${actionButton('Profile photos', 'profile-files', 'image', 'secondary', actorId)}
+      ${person.is_admin ? actionButton('Edit administrator profile', 'admin-profile', 'user-round', 'secondary') : ''}</div>
     ${appearanceField(document.documentElement.dataset.themePreference)}
     ${entryForm('profile/notes', `<input type="hidden" name="version" value="${version}">
       <label class="full">Private notepad<textarea name="note" rows="6" maxlength="6000">${e(note)}</textarea></label>`, 'Save notes')}
@@ -1613,40 +1669,8 @@ async function filesDialog(kind, record) {
 }
 
 function passwordForm() {
-  openDialog('Change password', 'You’ll sign in again after saving.', entryForm('profile/password', `
-    ${passwordField({ id: 'old-password', name: 'currentPassword', label: 'Current password' })}
-    ${passwordField({ id: 'new-password', label: 'New password', newPassword: true })}
-  `, 'Save password'));
-}
-
-function accessForm(person) {
-  const active = Boolean(person.deactivated);
-  openDialog(active ? 'Activate account' : 'Deactivate account', e(person.name), entryForm('employees/access', `
-    <input type="hidden" name="id" value="${person.id}">
-    <input type="hidden" name="active" value="${active}">
-    <p class="full">${active ? 'The employee will be able to sign in again.' : 'This ends active sessions and stops any running attendance and task timers. Their records stay available.'}</p>
-  `, active ? 'Activate account' : 'Deactivate account'));
-}
-
-
-function employeeForm(person) {
-  const needsPassword = !person?.has_login;
-  openDialog(person ? 'Edit employee' : 'Add employee',
-    'The employee signs in with this email and the password you set.', entryForm('employees', `
-    ${person ? `<input type="hidden" name="id" value="${person.id}">` : ''}
-    <label class="full">Full name<input name="name" autocomplete="off" required maxlength="100" value="${e(person?.name)}"></label>
-    <label>Job role<input name="role" required maxlength="100" value="${e(person?.role)}"></label>
-    <label>Mobile number<input name="phone" type="tel" maxlength="30" value="${e(person?.phone)}"></label>
-    <label class="full">Employment start date<input name="employmentStart" type="date" value="${e(person?.employment_start)}"></label>
-    <label class="full">Sign-in email<input name="email" type="email" autocomplete="off" required maxlength="254" value="${e(person?.email)}"></label>
-    ${passwordField({
-      id: 'employee-password',
-      label: needsPassword ? 'Password' : 'New password (optional)',
-      newPassword: true,
-      required: needsPassword,
-    })}
-    ${!needsPassword ? '<p class="field-note full">A new password signs the employee out of their current sessions.</p>' : ''}
-  `, 'Save employee'));
+  openDialog('Change password', 'You’ll sign in again after saving.',
+    entryForm('profile/password', accountViews.passwordFields('profile-password'), 'Save password'));
 }
 
 function clientForm(client) {
@@ -2142,6 +2166,8 @@ const savedMessages = {
   'hr/work-logs': 'Work logged.', 'task-action': 'Task blocked.', payments: 'Payment recorded.', expenses: 'Expense saved.',
   'payment-due': 'Payment due date saved.', 'request-decisions': 'Request approved.',
   'profile/notes': 'Notes saved.', 'employees/access': 'Account access updated.',
+  'employees/revoke-sessions': 'Sessions revoked.', 'profile/identity': 'Administrator profile saved.',
+  'company/setup': 'Company settings saved.',
   'task-draft': 'Progress and draft saved.',
 };
 
@@ -2290,7 +2316,8 @@ document.addEventListener('click', (event) => {
   const { action, value } = button.dataset;
   const id = Number(button.dataset.id);
   const task = () => state.tasks.find((item) => item.id === id);
-  if (snapshot === undefined && !['menu', 'sign-out', 'retry-dashboard'].includes(action)) return;
+  if (snapshot === undefined && !['menu', 'sign-out', 'retry-dashboard', 'retry-account-setup', 'profile-files',
+    'close', 'activate-photo', 'remove-file'].includes(action)) return;
   if (['guide-start', 'guide-back', 'guide-next', 'guide-skip'].includes(action)) {
     helpViews.action(action);
     return;
@@ -2339,7 +2366,8 @@ document.addEventListener('click', (event) => {
       break;
     case 'activate-photo':
       mutate(button, async () => {
-        await request('profile/photo', { employeeId: id, fileId: button.dataset.fileId });
+        const result = await request('profile/photo', { employeeId: id, fileId: button.dataset.fileId });
+        if (needsAccountSetup() && employee(id)) employee(id).active_photo_id = result.active_photo_id;
         await refreshAfterSave();
         await filesDialog('profile', id);
       });
@@ -2403,23 +2431,69 @@ document.addEventListener('click', (event) => {
         clearWorkspace({ actor: null });
       });
       break;
-    case 'close': dialog.close(); break;
+    case 'close': clearHandover(); dialog.close(); break;
     case 'details': taskDialog(task()); break;
-    case 'new-employee': employeeForm(); break;
+    case 'new-employee': accountViews.edit(); break;
+    case 'employee-profile': accountViews.profile(employee(id)); break;
+    case 'employee-actions': accountViews.accountActions(employee(id)); break;
+    case 'edit-employee': accountViews.edit(employee(id)); break;
+    case 'reset-employee-password': accountViews.reset(employee(id)); break;
+    case 'revoke-employee-sessions': accountViews.revoke(employee(id)); break;
+    case 'activate-employee': case 'suspend-employee': case 'deactivate-employee': case 'archive-employee': case 'confirm-employee-status':
+      accountViews.statusForm(employee(id), action);
+      break;
+    case 'employee-schedule':
+      employeeFilter = String(id);
+      location.hash = 'schedule';
+      break;
+    case 'employee-attendance':
+      hrViews.filters['hr-attendance-person'](String(id));
+      location.hash = 'attendance';
+      break;
+    case 'employee-audit':
+      mutate(button, async () => {
+        location.hash = 'audit-history';
+        await auditViews.load({ employeeId: id });
+      });
+      break;
     case 'insight-person':
       if (!manager()) break;
       insightViews.reset();
       worksheetViews.chooseEmployee(id);
       location.hash = 'employee-insights';
       break;
-    case 'edit-employee': {
-      const person = employee(id);
-      employeeForm(person);
-      dialog.querySelector('.dialog-actions').insertAdjacentHTML('afterbegin', actionButton(
-        person.deactivated ? 'Activate account' : 'Deactivate account', 'edit-employee-access', 'user-round', 'secondary', id));
+    case 'admin-profile': accountViews.identity(); break;
+    case 'company-profile': accountViews.company(); break;
+    case 'company-checklist': accountViews.checklist(); break;
+    case 'office-backup':
+      openDialog('Backup and recovery', '', `<p>Run the scheduled backup from the authorized Windows server. Keep a separately stored copy and verify a restore during the office rehearsal.</p>
+        <p>Use <code>scripts\backup.ps1</code> for an on-demand backup. The audit history records access changes.</p>`);
+      break;
+    case 'retry-account-setup': loadAccountSetupInfo(); break;
+    case 'generate-employee-password': {
+      const field = document.getElementById(value);
+      if (field instanceof HTMLInputElement) {
+        field.value = generateTemporaryPassword();
+        field.focus();
+        showToast('Temporary password generated.');
+      }
       break;
     }
-    case 'edit-employee-access': accessForm(employee(id)); break;
+    case 'copy-employee-password':
+    case 'copy-employee-credentials':
+      mutate(button, async () => {
+        const field = document.getElementById(action === 'copy-employee-credentials' ? 'handover-password' : value);
+        if (!field?.value) throw new Error('Enter or generate a password first.');
+        const handover = dialog.querySelector('[data-credential-handover]');
+        const contents = action === 'copy-employee-credentials' && handover
+          ? [handover.dataset.name, 'Employee ID: ' + handover.dataset.code, 'Login email: ' + handover.dataset.email,
+            'Initial password: ' + field.value, 'Workspace: ' + location.origin].join('\n')
+          : field.value;
+        if (!navigator.clipboard) throw new Error('Clipboard requires a secure connection. You can reveal and copy the password manually.');
+        await navigator.clipboard.writeText(contents);
+        showToast(action === 'copy-employee-password' ? 'Password copied.' : 'Sign-in details copied.');
+      });
+      break;
     case 'profile':
       mutate(button, async () => {
         if (navigator.onLine) profileNote = await request('profile');
@@ -2661,6 +2735,10 @@ function toggleFields(element, shown) {
 
 document.addEventListener('change', (event) => {
   const input = event.target;
+  if (input.dataset.directory && input.tagName === 'SELECT') {
+    accountViews.filter(input);
+    return;
+  }
   if (input.id === 'finance-year') {
     if (input.value && !/^(19|[2-9]\d)\d{2}$/.test(input.value)) {
       showToast('Enter a four-digit year.');
@@ -2790,6 +2868,7 @@ document.addEventListener('change', (event) => {
 });
 
 document.addEventListener('input', (event) => {
+  if (event.target.dataset.directory === 'query') accountViews.filter(event.target);
   if (!['mapsUrl', 'additionalMapsUrl'].includes(event.target.name)) return;
   event.target.closest('.map-fields').querySelectorAll('input[type="number"]').forEach((field) => { field.value = ''; });
 });
@@ -2830,7 +2909,13 @@ document.addEventListener('submit', (event) => {
     data.transferred = fields.has('transferred');
     data.stored = fields.has('stored');
   }
-  if (kind === 'employees/access') data.active = data.active === 'true';
+  if (kind === 'employees' && form.elements.requirePasswordChange) data.requirePasswordChange = fields.has('requirePasswordChange');
+  if (kind === 'employees/access' && fields.has('restore')) data.restore = true;
+  if (kind === 'account/setup' || kind === 'company/setup') {
+    for (const name of ['confirmPolicies', 'timezoneConfirmed', 'checklistDismissed']) {
+      if (fields.has(name)) data[name] = true;
+    }
+  }
   if (kind === 'hr/settings') {
     for (const key of ['personalBreakPaid','travelPaid','attachmentRequired']) {
       if (Object.hasOwn(data, key)) data[key] = data[key] === 'true';
@@ -2948,14 +3033,26 @@ document.addEventListener('submit', (event) => {
         await finishSignIn(result);
         return;
       }
-      if (kind === 'profile/password') {
+      if (kind === 'account/setup' || (kind === 'profile/password' && result.actor)) {
+        await finishSignIn(result);
+        if (kind === 'account/setup') showToast('Profile setup complete.');
+        return;
+      }
+      if (kind === 'profile/password' || (kind === 'profile/identity' && result.signInRequired)) {
         await request('logout', {}).catch(() => {});
         history.replaceState(null, '', location.pathname);
         clearWorkspace({ actor: null });
-        showToast('Password updated. Sign in with your new password.');
+        showToast(kind === 'profile/password' ? 'Password updated. Sign in with your new password.' : 'Login email updated. Sign in with the new address.');
         return;
       }
       const ownsDialog = dialog.open && dialog.contains(form);
+      if (ownsDialog && ((kind === 'employees' && data.password) || kind === 'employees/reset-password')) {
+        accountViews.handover(result, data.password);
+        delete data.password;
+        form.reset();
+        await refreshAfterSave();
+        return;
+      }
       if (ownsDialog) dialog.close();
       if (ownsDialog && kind === 'tasks' && !data.delegated && !data.parentShootId && !['schedule', 'shoot-calendar', 'task-board'].includes(page)) {
         location.hash = data.category === 'Photo shoot' ? '#shoot-calendar' : '#task-board';
@@ -2991,7 +3088,7 @@ document.addEventListener('submit', (event) => {
 });
 
 window.addEventListener('hashchange', () => {
-  if (!actor() || location.hash === '#main') return;
+  if (!actor() || needsAccountSetup() || location.hash === '#main') return;
   const nextPage = currentPage();
   if (page === 'employee-insights' && nextPage !== page) {
     insightViews.reset();

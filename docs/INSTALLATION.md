@@ -13,7 +13,7 @@ New-Item -ItemType Directory -Path C:\ConceptOffice -Force
 Set-Location C:\ConceptOffice
 git clone https://github.com/Marykamalaperli/Concept-Photography.git workspace
 Set-Location .\workspace
-git checkout --detach v1.0.0-rc.3
+git checkout --detach v1.0.0-rc.4
 Set-ExecutionPolicy -Scope Process RemoteSigned
 .\scripts\install.ps1
 npm.cmd run install:font -- "C:\path\Nohemi-Font-Family.zip"
@@ -25,10 +25,10 @@ Record the output of `git rev-parse HEAD` against the published candidate before
 
 Use a dedicated folder for the database and another for backups. Restrict their Windows ACLs and the ACLs for `.env` and TLS key files to the service account and designated administrators. For example, use `DATABASE_PATH=C:/ConceptPrivate/workforce.sqlite` and `BACKUP_DIRECTORY=D:/ConceptBackups` in `.env`. Create these volumes or folders only where appropriate for the office machine. Set `HOST=127.0.0.1` for the local rehearsal.
 
-Run the migration dry run before creating an office database from production data. For an empty rehearsal database, provision the local admin directly. For an imported database, provision the admin using the same email as the imported administrator to keep its ID and records.
+Run the migration dry run before creating an office database from production data. For an empty rehearsal database, provision the local admin directly. For an imported database, enroll its existing unenrolled administrator by email to preserve IDs and records.
 
 ```powershell
-npm.cmd run create-local-admin -- YOUR-ADMIN-EMAIL
+npm.cmd run create-local-admin
 .\scripts\start-server.ps1
 ```
 
@@ -40,7 +40,7 @@ Set-Location C:\ConceptOffice\workspace
 Start-Process http://127.0.0.1:3000
 ```
 
-Add employee credentials and the office pin in the application. Use the coordinates directly to verify attendance without a maps provider.
+Replace the primary administrator’s temporary password at first sign-in, confirm the profile, and follow the optional setup checklist to add employees and office pins. Use the coordinates directly to verify attendance without a maps provider.
 
 ## HTTPS and phone access
 
@@ -104,3 +104,5 @@ Open the trusted HTTPS rehearsal address on the phone and sign in. Go to **Help*
 If a workspace update is ready, save open work before choosing **Reload workspace**. The offline fallback offers a link back to the workspace when the connection returns. Saved work syncs under the account that created it.
 
 [Device acceptance checks](PRODUCTION_ACCEPTANCE.md)
+
+[Account management](ACCOUNT_MANAGEMENT.md) · [Exact company Windows commands](WINDOWS_ACCOUNT_ROLLOUT.md)

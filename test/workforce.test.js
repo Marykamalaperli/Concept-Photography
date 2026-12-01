@@ -10,6 +10,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { createApi } from '../lib/workspace-api.js';
 import { studioDay, dayStart, dayLength, weekday, leaveLedger, timeForDay } from '../lib/hr-policy.js';
 import { formatCalendar } from '../lib/calendar.js';
+import { primaryAdministrator } from '../lib/account-schema.js';
 import { hashPassword } from '../lib/accounts.js';
 import { mapsLocation } from '../lib/maps.js';
 import { refreshReminders } from '../lib/reminders.js';
@@ -172,8 +173,8 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
     };
   }
 
-  const adminCredentials = { email: 'admin@example.com', password: 'Admin example passphrase' };
-  const provision = spawn(process.execPath, ['scripts/create-local-admin.js', adminCredentials.email], {
+  const adminCredentials = { email: primaryAdministrator.email, password: 'Admin example passphrase' };
+  const provision = spawn(process.execPath, ['scripts/create-local-admin.js'], {
     env: { ...process.env, DATABASE_PATH: database },
     stdio: ['pipe', 'ignore', 'inherit'],
   });
@@ -194,6 +195,13 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   assert.deepEqual(await guest('session'), { actor: null });
   const admin = client();
   await admin('login', adminCredentials);
+  const newAdminPassword = 'Synthetic administrator replacement';
+  await admin('profile/password', { currentPassword: adminCredentials.password, password: newAdminPassword, confirmPassword: newAdminPassword });
+  adminCredentials.password = newAdminPassword;
+  await admin('account/setup', {
+    name: primaryAdministrator.name, email: primaryAdministrator.email, companyName: 'Concept Photography',
+    timezoneConfirmed: true, confirmPolicies: true,
+  });
   await admin('bootstrap', adminCredentials, 404);
   const empty = await admin('state');
   assert.equal(empty.employees.length, 1);
@@ -216,6 +224,13 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   const other = client();
   await staff('login', credentials);
   await other('login', { email: colleague.email, password: 'Other test passphrase' });
+  const staffPassword = 'Staff replacement passphrase';
+  const otherPassword = 'Second employee replacement';
+  await staff('profile/password', { currentPassword: credentials.password, password: staffPassword, confirmPassword: staffPassword });
+  await other('profile/password', { currentPassword: 'Other test passphrase', password: otherPassword, confirmPassword: otherPassword });
+  await staff('account/setup', { confirmPolicies: true });
+  await other('account/setup', { confirmPolicies: true });
+  credentials.password = staffPassword;
   await staff('employees', { actorId: empty.actor.id, id: photographer.id }, 403);
   await staff('office', { actorId: empty.actor.id }, 403);
   await admin('employees', { ...photographer, name: 'Lead Team Member' });
@@ -352,6 +367,7 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   await staff('state', null, 401);
   await staff('login', credentials, 401);
   await staff('login', { ...credentials, password: 'Rotated example passphrase' });
+  await staff('profile/password', { currentPassword: 'Rotated example passphrase', password: 'A separate employee passphrase', confirmPassword: 'A separate employee passphrase' });
 
   const crewEnd = new Date(Date.parse(createShoot.startAt) + 75 * 60_000).toISOString();
   const crewBooking = { ...createShoot, title: 'Crew booking', crew: [colleague.id], endAt: crewEnd };
@@ -468,12 +484,12 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   await staff('access-audit', null, 403);
   await admin('employees/access', { id: colleague.id, active: false });
   await other('state', null, 401);
-  await other('login', { email: colleague.email, password: 'Other test passphrase' }, 401);
+  await other('login', { email: colleague.email, password: otherPassword }, 401);
   assert.ok((await admin('state')).tasks.some((task) => task.id === editing.id));
   await admin('employees/access', { id: colleague.id, active: true });
-  await other('login', { email: colleague.email, password: 'Other test passphrase' });
+  await other('login', { email: colleague.email, password: otherPassword });
   await other('profile/password', { currentPassword: 'Incorrect example', password: 'Updated password example' }, 400);
-  await other('profile/password', { currentPassword: 'Other test passphrase', password: 'Updated password example' });
+  await other('profile/password', { currentPassword: otherPassword, password: 'Updated password example', confirmPassword: 'Updated password example' });
   await other('state', null, 401);
   await other('login', { email: colleague.email, password: 'Updated password example' });
   assert.ok((await admin('access-audit')).some((entry) => entry.action === 'Employee deactivated'));

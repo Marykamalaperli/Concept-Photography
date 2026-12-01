@@ -68,13 +68,12 @@ Get-Content -LiteralPath .env | Select-String '^(HOST|PORT|DATABASE_PATH|BACKUP_
 Check that `HOST=127.0.0.1` and `DATABASE_PATH` points to `workforce.sqlite` in the chosen rehearsal data directory. The default attachment directory is alongside that file. Existing `.env` files are preserved. Use Windows file permissions to give the designated workspace service account and approved administrators access to the required checkout, configuration and data paths. Give the backup account access to the backup location. Confirm the access under the intended Windows identities before registering scheduled tasks.
 
 ```powershell
-$adminEmail = Read-Host 'Enter the email for the rehearsal administrator'
-npm.cmd run create-local-admin -- $adminEmail
+npm.cmd run create-local-admin
 if ($LASTEXITCODE -ne 0) { throw 'Administrator creation failed.' }
 .\scripts\start-server.ps1
 ```
 
-Enter the password at the hidden prompt. This command can set the password of an existing local administrator, so verify the rehearsal database path first. Keep the server running in that terminal. In a second terminal run these commands, with the same path and port you configured.
+Enter the temporary password at the hidden prompts. The command creates the primary administrator once in an empty rehearsal database. Replace the temporary password at first sign-in. Keep the server running in that terminal. In a second terminal run these commands, with the same path and port you configured.
 
 ```powershell
 Set-Location -LiteralPath 'C:\ConceptOfficeRehearsal\workspace'
@@ -169,3 +168,5 @@ if ($LASTEXITCODE -ne 0) { throw 'The restored copy failed verification.' }
 ```
 
 Record the candidate SHA, backup and restore paths, reconciliation, time in IST, and the person who checked each step. Confirm a scheduled backup as well. Use the office checklist to sign off Windows service operation, certificate trust, phones, GPS, notifications, and restoration before scheduling authorized migration or requesting production release approval. [Office acceptance checklist](https://github.com/Marykamalaperli/Concept-Photography/blob/v1.0.0-rc.1/docs/PRODUCTION_ACCEPTANCE.md)
+
+For the current candidate and primary administrator process, use the [company Windows rollout](WINDOWS_ACCOUNT_ROLLOUT.md).

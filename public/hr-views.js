@@ -111,14 +111,16 @@ export function createHrViews(ui) {
         ? timeRequestButton(date) : '—',
     ]);
     const requests = hrRequests('time', person.id);
+    const showRows = !manager() || !person.is_admin || requests.length || data.some((entry) => entry.present || entry.work > 0);
     const controls = `<div class="hr-toolbar">${monthPicker(attendanceMonth || today().slice(0, 7), 'attendance-month', !attendanceMonth || attendanceMonth === today().slice(0, 7))}
       ${attendanceMonth ? button('Last 14 days', 'attendance-recent', 'calendar-days') : ''}
       ${manager() ? field('Employee', `<select id="hr-attendance-person">${options(employees(), person.id)}</select>`) : ''}</div>`;
     return `${heading('Attendance', manager() ? 'Daily hours, time-change requests, and verified location records.' :
       'Review your check-in and check-out times and request a correction if needed.',
-      manager() ? actionButton('Print or save PDF', 'print-attendance', 'printer', 'secondary') : '')}
+      manager() && showRows ? actionButton('Print or save PDF', 'print-attendance', 'printer', 'secondary') : '')}
       <div class="hr-attendance-layout">${person.id === actor().id ? clockCard() : ''}${panel(attendanceMonth ? monthTitle(attendanceMonth) : 'Last 14 days',
-        controls + `<div id="attendance-print">${table('Daily attendance', manager() ? ['Date', 'In', 'Out', 'Hours', 'Status', 'Tasks', 'Time change'] : ['Date', 'In', 'Out', 'Status', 'Time change'], rows)}</div>`)}</div>
+        controls + `<div id="attendance-print">${showRows ? table('Daily attendance', manager() ? ['Date', 'In', 'Out', 'Hours', 'Status', 'Tasks', 'Time change'] : ['Date', 'In', 'Out', 'Status', 'Time change'], rows) :
+          empty('No attendance records available for the selected period.')}</div>`)}</div>
       ${panel(person.id === actor().id ? 'My time-change requests' : 'Time-change requests', requestRows(requests), '', 'hr-section')}
       ${manager() ? panel('Verified clock records', attendanceTable(personal(state().attendance, person.id), true), '', 'hr-section') : ''}`;
   }

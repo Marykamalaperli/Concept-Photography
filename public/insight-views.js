@@ -90,7 +90,7 @@ export function createInsightViews(ui) {
       ${archiveFailed ? actionButton('Retry archive', 'insight-archive', 'refresh-cw', 'secondary') : ''}
       ${!archive && !archiveFailed ? '<p role="status">Loading weekly archive…</p>' : ''}
       ${recent ? `<p class="hr-muted">Latest report ends ${e(recent.week_end)} · ${recent.employee_count} employees.</p>` :
-        archive ? empty('The server will list reports here when the first week is prepared.') : ''}
+        archive ? empty('No weekly reports are available yet.') : ''}
       ${entryForm('employee-insights/weekly', `
         <label>Week-ending date<input name="weekEnd" type="date" max="${today()}" value="${e(weekly?.batch.week_end ?? recent?.week_end)}" required></label>
         ${employeeSelect(weekly?.employeeId, true, 'Report scope')}`, 'Load weekly report', false)}
@@ -119,8 +119,12 @@ export function createInsightViews(ui) {
   }
 
   function page() {
-    return `${heading('Employee Insights', 'Attendance, work history and management reports for studio administrators.',
-      viewLink('team', 'Employee directory'))}
+    const title = heading('Employee Insights', 'Attendance, work history and management reports for studio administrators.',
+      viewLink('team', 'Employee directory'));
+    if (!state().employees.some((person) => !person.is_admin)) {
+      return `${title}<section class="panel">${empty('Employee insights will appear after work and attendance records become available.')}</section>`;
+    }
+    return `${title}
       <nav class="insight-tabs" aria-label="Employee Insights sections">${sections.map(([key, label]) =>
         `<button class="filter" type="button" data-action="insight-mode" data-value="${key}" aria-pressed="${mode === key}">${label}</button>`).join('')}
       </nav><div class="operation-stack">
