@@ -1,3 +1,4 @@
+import { installInsightsSchema } from '../lib/insights-schema.js';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -60,7 +61,8 @@ async function fixture(t, { disk = false } = {}) {
     await call('login', { email: 'user' + id + '@example.invalid', password });
   }
   return {
-    get db() { return db; }, get api() { return api; }, admin, staff, reviewer, anonymous: client(),
+    get db() { return db; }, get raw() { return raw; },
+    signInReviewer: () => reviewer('login', { email: 'user3@example.invalid', password }), get api() { return api; }, admin, staff, reviewer, anonymous: client(),
     restart() { if (!directory) throw new Error('Use a file-backed fixture.'); raw.close(); connect(); },
   };
 }
@@ -69,6 +71,8 @@ test('insights, revenue, individual worksheets and CSV authorize administrators 
   const f = await fixture(t);
   await f.admin('roles/assign', { employeeId: 3, role: 'Photographer' });
   await f.admin('roles', { role: 'Photographer', permissions: ['review-attendance', 'review-tasks'] });
+  assert.equal((await f.reviewer('session')).actor, null);
+  await f.signInReviewer();
   await assert.rejects(f.anonymous('employee-insights'), { status: 401 });
   await assert.rejects(f.anonymous('employee-insights/weekly.csv', { weekEnd: '2026-11-28' }), { status: 401 });
   for (const employee of [f.staff, f.reviewer]) {
@@ -195,8 +199,9 @@ test('schema upgrade removes private text from previously generated shift-review
   for (const name of ['management_notes','monthly_employee_reports','weekly_employee_reports','weekly_report_batches','insight_schedule']) {
     await f.db.run('DROP TABLE ' + name);
   }
-  await f.db.run('PRAGMA user_version = 27');
+  installInsightsSchema(f.raw);
+  await f.db.run('PRAGMA user_version = 29');
   f.restart();
   assert.doesNotMatch(JSON.stringify(await f.staff('state')), /Confidential synthetic evaluation/);
-  assert.equal((await f.db.get('PRAGMA user_version')).user_version, 28);
+  assert.equal((await f.db.get('PRAGMA user_version')).user_version, 29);
 });

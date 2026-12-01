@@ -15,7 +15,8 @@
     "demo": "node scripts/demo.js",
     "migration:rehearse": "node scripts/migration/rehearse-office.js",
     "verify:release": "npm test && npm audit --audit-level=high && npm run build:pages && npm run migration:rehearse",
-    "install:font": "node scripts/install-nohemi.js"
+    "install:font": "node scripts/install-nohemi.js",
+    "inspect:data": "node --env-file-if-exists=.env scripts/inspect-workspace-data.js"
   },
   "dependencies": {
     "lucide-static": "^0.468.0"

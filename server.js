@@ -6,14 +6,13 @@ import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { createServer } from 'node:http';
 import { createServer as createSecureServer } from 'node:https';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { isIP } from 'node:net';
-import { DatabaseSync } from 'node:sqlite';
+import { openWorkspaceDatabase } from './lib/workspace-database.js';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loginView } from './public/access-view.js';
-import { openStore } from './store.js';
 import { sqliteAdapter } from './sqlite-adapter.js';
 import { createApi } from './lib/workspace-api.js';
 import { refreshReminders } from './lib/reminders.js';
@@ -29,12 +28,14 @@ const nohemi = readNohemi();
 const nohemiCSS = nohemi ? readFileSync(resolve(root, 'public/nohemi.css'), 'utf8') : '';
 if (!nohemi) console.warn('NOHEMI is unavailable. Install the supplied archive with npm run install:font and restart the workspace.');
 const database = process.env.DATABASE_PATH || resolve(root, 'data/workforce.sqlite');
-if (database !== ':memory:') mkdirSync(dirname(database), { recursive: true });
-const connection = openStore(new DatabaseSync(database));
-const db = sqliteAdapter(connection);
 const host = process.env.HOST || '127.0.0.1';
 const port = Number(process.env.PORT || 3000);
 const publicOrigin = process.env.PUBLIC_ORIGIN && new URL(process.env.PUBLIC_ORIGIN);
+const loopback = ['localhost', '127.0.0.1', '::1'].includes(host);
+const connection = openWorkspaceDatabase(database, process.env.BACKUP_DIRECTORY, {
+  allowRehearsal: process.env.CONCEPT_REHEARSAL === '1' && loopback && !publicOrigin && !process.env.TRUST_PROXY_IP,
+});
+const db = sqliteAdapter(connection);
 if (publicOrigin && (publicOrigin.href !== `${publicOrigin.origin}/` ||
     (publicOrigin.protocol !== 'https:' && !['localhost', '127.0.0.1', '[::1]'].includes(publicOrigin.hostname)))) {
   throw new Error('Set PUBLIC_ORIGIN to the HTTPS workspace origin with no path, query, or credentials.');
@@ -48,7 +49,7 @@ const files = database === ':memory:' ? null : createLocalFiles(db, {
 });
 if (Boolean(keyPath) !== Boolean(certPath)) throw new Error('Set both TLS_KEY_PATH and TLS_CERT_PATH for direct HTTPS.');
 const secureCookies = Boolean(keyPath || publicOrigin?.protocol === 'https:' || process.env.SECURE_COOKIES === '1');
-if (!keyPath && !['localhost', '127.0.0.1', '::1'].includes(host)) {
+if (!keyPath && !loopback) {
   throw new Error('Direct LAN access requires HTTPS. Bind a reverse-proxied workspace to loopback.');
 }
 const trustedProxy = process.env.TRUST_PROXY_IP;
@@ -68,6 +69,7 @@ const assets = new Map([
   ['/theme.js', ['public/theme.js', 'text/javascript']],
   ['/styles.css', ['public/styles.css', 'text/css']],
   ['/offline-queue.js', ['public/offline-queue.js', 'text/javascript']],
+  ['/account-views.js', ['public/account-views.js', 'text/javascript']],
   ['/audit-views.js', ['public/audit-views.js', 'text/javascript']],
   ['/scoped-views.js', ['public/scoped-views.js', 'text/javascript']],
   ['/review-views.js', ['public/review-views.js', 'text/javascript']],

@@ -3,9 +3,13 @@ $ErrorActionPreference = 'Stop'
 Set-Location (Join-Path $PSScriptRoot '..')
 if (!(Test-Path '.env')) { throw 'Run .\scripts\install.ps1 first.' }
 if ($LogToFile) {
-    New-Item -ItemType Directory -Path 'data\logs' -Force | Out-Null
+    $configuredLogDirectory = & $NodePath --env-file=.env --eval 'process.stdout.write(process.env.WORKSPACE_LOG_DIRECTORY ?? String())'
+    if ($LASTEXITCODE -ne 0) { throw 'Could not read the workspace log directory setting.' }
+    $logDirectory = if ($configuredLogDirectory) { $configuredLogDirectory } else { 'data\logs' }
+    New-Item -ItemType Directory -Path $logDirectory -Force | Out-Null
     $stamp = Get-Date -Format 'yyyy-MM-dd'
-    & $NodePath --env-file=.env server.js >> "data\logs\workspace-$stamp.log" 2>&1
+    $log = Join-Path $logDirectory "workspace-$stamp.log"
+    & $NodePath --env-file=.env server.js >> $log 2>&1
 } else {
     & $NodePath --env-file=.env server.js
 }

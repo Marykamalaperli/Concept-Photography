@@ -68,3 +68,10 @@ The feature verifies workspace role boundaries with synthetic administrator, emp
 | `feature/black-yellow-brand-design` | `29456d465582c351dc48002e5a4efad64088e2a8` | [Feature comparison](https://github.com/Marykamalaperli/Concept-Photography/compare/29456d465582c351dc48002e5a4efad64088e2a8...feature/black-yellow-brand-design) · [Feature CI](https://github.com/Marykamalaperli/Concept-Photography/actions?query=branch%3Afeature%2Fblack-yellow-brand-design) | [RC.3 candidate](https://github.com/Marykamalaperli/Concept-Photography/tree/v1.0.0-rc.3) · [Integration CI](https://github.com/Marykamalaperli/Concept-Photography/actions?query=branch%3Aself-hosted-workspace-migration) |
 
 The branch builds on the verified confidential analytics integration. It carries forward theme and print improvements from the earlier design prototype and uses the sampled original signature colors. The font binary is installed locally from the owner's archive. [Design system](FRONTEND_DESIGN_SYSTEM.md) · [Font license](FONT_LICENSES.md)
+
+
+## Production accounts for RC.4
+
+| Branch | Starting point | Review and verification | Integration |
+| --- | --- | --- | --- |
+| `feature/production-account-management` | `37190fdf8208c293d318991f650b129d8c5c32d8` | [Feature comparison](https://github.com/Marykamalaperli/Concept-Photography/compare/37190fdf8208c293d318991f650b129d8c5c32d8...feature/production-account-management) · [Feature checks](https://github.com/Marykamalaperli/Concept-Photography/actions?query=branch%3Afeature%2Fproduction-account-management) | [RC.4 tag](https://github.com/Marykamalaperli/Concept-Photography/tree/v1.0.0-rc.4) · [Development checks](https://github.com/Marykamalaperli/Concept-Photography/actions?query=branch%3Aself-hosted-workspace-migration) |

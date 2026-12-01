@@ -101,3 +101,10 @@ The office server checks for due reports every minute. Its default time is 00:15
 Choose **Entire workforce** for the weekly overview or select one employee for the detailed report. **Print weekly report** produces the A4 print view, which the browser can save as PDF. **Export weekly CSV** downloads the selected scope. Record confidential observations, evaluations and follow-up from **Confidential notes**. For ordinary report commentary use **Add remark** on a worksheet. Use the separately labelled employee-visible feedback field to send a message from shift review.
 
 [Office acceptance](PRODUCTION_ACCEPTANCE.md)
+
+
+## Account operations
+
+Provision the first authorized administrator locally and use Settings to manage the company profile. Keep employee invitations inside the administrator workspace. Save the initial credentials privately during handover and replace them at first sign-in. Resetting or disabling access revokes sessions and integrations. Archiving preserves records. Local administrator recovery requires the existing account email and an explicit confirmation argument. [Account management](ACCOUNT_MANAGEMENT.md)
+
+Schema 29 creates a verified SQLite snapshot before upgrades. Use the standard full backup for attachments and normal recovery. `npm.cmd run inspect:data` is read-only and reports the installation origin and selected table counts. Confirm the origin of any suspected rehearsal data before requesting cleanup. [Windows data inspection and cleanup](WINDOWS_ACCOUNT_ROLLOUT.md#review-suspected-rehearsal-data)

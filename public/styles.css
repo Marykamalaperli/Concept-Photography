@@ -780,3 +780,52 @@ main :where(h1,h2,h3,a,button,input,select,textarea,summary):focus-visible{scrol
 @media print{
   [data-print-exclude],.private-management-notes,#dialog:has([data-form="employee-insights/notes/save"]){display:none!important}
 }
+
+/* Account directory, setup and credential forms */
+.signed-out.setting-up main{min-height:100dvh;padding:clamp(12px,4vw,44px)}
+.account-setup{width:min(100%,580px);padding:clamp(17px,4vw,34px);border-top:3px solid var(--brand-yellow)}
+.account-setup-heading{display:flex;align-items:center;gap:10px;margin-bottom:20px;color:var(--ink);font-weight:750}
+.account-setup h1{font-size:clamp(24px,4vw,34px);line-height:1.14;margin:0 0 9px}
+.account-setup>p{color:var(--muted)}
+.account-setup form{margin-top:20px}
+.account-setup .dialog-actions,.account-setup .form-grid{margin-bottom:14px}
+.account-setup-footer{display:flex;align-items:center;flex-wrap:wrap;justify-content:space-between;gap:8px 14px;border-top:1px solid var(--stroke);padding-top:16px}
+.account-setup-footer .appearance-control{margin:0;gap:8px}
+.account-rules,.account-section{border:1px solid var(--stroke);padding:11px 13px;border-radius:var(--radius)}
+.account-rules h2{font-size:16px}
+.account-rules p,.account-section p{margin:6px 0;color:var(--muted);line-height:1.5}
+.account-setup .btn,.employee-profile-actions .btn,.employee-cards .btn{min-height:44px}
+.employee-check{display:flex!important;align-items:flex-start;gap:8px;line-height:1.45}
+.employee-check input{width:18px;height:18px;flex:none;accent-color:var(--action);margin:0}
+.account-section{min-width:0;margin:8px 0}
+.account-section summary{cursor:pointer;font-weight:650;line-height:1.35;padding-block:2px}
+.account-section[open]>summary{margin-bottom:10px}
+.account-data{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0;overflow-wrap:anywhere}
+.account-data dt{color:var(--muted);font-size:12px}
+.account-data dd{margin:3px 0 0;line-height:1.4}
+.account-actions-list{display:grid;gap:8px}
+.account-actions-list .btn{min-height:44px;justify-content:flex-start}
+.employee-directory{padding:clamp(12px,2.4vw,24px)}
+.employee-counts{display:flex;gap:12px 24px;flex-wrap:wrap;border-bottom:1px solid var(--stroke);margin:0 0 17px;padding:0 0 13px}
+.employee-counts div{display:flex;align-items:baseline;gap:7px}
+.employee-counts dt{color:var(--muted)}
+.employee-counts dd{margin:0;font-weight:750}
+.employee-filters{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:11px;margin:0 0 17px}
+.employee-filters label{display:grid;min-width:0;gap:4px}
+.employee-filters select,.employee-filters input{width:100%}
+.employee-search{grid-column:1/-1}
+.employee-table small,.employee-cards small{display:block;color:var(--muted);overflow-wrap:anywhere}
+.employee-cards{display:none;padding:0;margin:0;list-style:none}
+.setup-checklist{display:grid;gap:12px;padding-inline-start:20px}
+.setup-checklist .btn{margin:4px 0;min-height:44px}
+.setup-banner{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;margin:0 0 16px;border-inline-start:3px solid var(--brand-yellow)}
+.setup-banner h2{font-size:16px;margin-bottom:4px}
+.setup-banner p{color:var(--muted);line-height:1.4}
+@media(max-width:650px){
+  .employee-filters{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .employee-table{display:none}
+  .employee-cards{display:grid;gap:9px}
+  .employee-cards li{display:grid;gap:8px;border-top:1px solid var(--stroke);padding:10px 0}
+  .employee-cards .btn{justify-self:start}
+  .account-data{grid-template-columns:minmax(0,1fr)}
+}

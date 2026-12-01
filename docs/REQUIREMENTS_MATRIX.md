@@ -227,3 +227,15 @@ All frontend verification uses a temporary SQLite rehearsal. The redesign starts
 | Physical monitoring | Test check-in, auto-return opt-out and the end of location monitoring on Android and iPhone during office acceptance. |
 
 [Candidate](https://github.com/Marykamalaperli/Concept-Photography/tree/v1.0.0-rc.3) · [Security audit](SECURITY_AUDIT.md#confidential-employee-insights)
+
+
+## RC.4 production account management
+
+| Area | Implementation | Verification |
+| --- | --- | --- |
+| Persistent initialization | Fresh schema, one-time local primary administrator provisioning, verified pre-migration snapshot and read-only origin review | Account-management lifecycle and schema-upgrade tests |
+| Rehearsal isolation | Exclusive creation, installation marker and loopback-only rehearsal runtime | Existing-file refusal and marked file server policy tests |
+| Account security | First-use gates, scrypt hashes, case-insensitive uniqueness, local recovery, session revocation and administrator protection | API authorization, credentials, session, CSRF and audit regression |
+| Employee directory | Search, filters, employee identity, employment details, assignment links, credential actions and archiving | Chromium and account-management lifecycle tests |
+| Confidentiality | Existing administrator-only analytics and scoped employee routes | Employee Insights and direct API denial tests |
+| Office-only acceptance | Physical Windows restore, HTTPS, device permissions, notifications and live records | [Office checks](PRODUCTION_ACCEPTANCE.md) |

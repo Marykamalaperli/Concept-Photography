@@ -24,3 +24,14 @@ The office server sends report data with `Cache-Control: no-store`. The service 
 Employee location uses browser permission and the configured work-session geofence. Manual checkout, ending a shift, or cancelling automatic return stops the location watch. The browser may pause verification during backgrounding or when a phone locks. Attendance corrections and configurable precise-fix retention remain available.
 
 [Office privacy checks](PRODUCTION_ACCEPTANCE.md)
+
+
+## RC.4 account lifecycle
+
+- Production initialization uses an interactive, local password prompt. Recovery takes the existing administrator email and explicit confirmation and revokes stored sessions and integrations. The application and database protect the primary administrator from removal or deactivation.
+- A restricted first-use session cannot reach operational APIs, exports, private reports, other accounts or attachments. After password replacement, profile confirmation can use only its own profile photos before operational access is granted. Password replacement rotates the restricted session.
+- The employee directory's personal information is included only in administrator responses. The employee state uses the existing limited selection. Employee accounts cannot enroll themselves or change their role through direct API calls. The existing request-origin checks and HttpOnly, SameSite cookies apply to account mutations.
+- The handover view uses the transient input only. Passwords and hashes are excluded from action responses, audit details and browser storage. Temporary passwords use the browser's secure random generator.
+- Suspending, deactivating or archiving revokes access and preserves operational records. Restoring an archived profile leaves access disabled until explicit activation. Local backups and the historical audit trail remain available.
+
+[Account procedures](ACCOUNT_MANAGEMENT.md) · [Office checks](PRODUCTION_ACCEPTANCE.md)

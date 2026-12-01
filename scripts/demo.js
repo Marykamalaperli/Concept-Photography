@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
-import { randomBytes } from 'node:crypto';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { randomBytes, randomUUID } from 'node:crypto';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL, fileURLToPath } from 'node:url';
@@ -11,10 +11,15 @@ import { openStore } from '../store.js';
 
 export async function seedDemo(database, { scale = 1, now = Date.now() } = {}) {
   if (!Number.isInteger(scale) || scale < 1 || scale > 20) throw new Error('Choose a demo scale from 1 to 20.');
-  // The caller creates a new private directory before seeding.
+  // Exclusive creation prevents the rehearsal from touching any existing database.
+  try {
+    await writeFile(database, '', { flag: 'wx', mode: 0o600 });
+  } catch (error) {
+    if (error.code === 'EEXIST') throw new Error('Rehearsals require a new database file.');
+    throw error;
+  }
   const db = openStore(new DatabaseSync(database));
   try {
-    if (db.prepare('SELECT 1 FROM employees LIMIT 1').get()) throw new Error('Choose an empty demonstration database.');
     const logins = [['manager@studio.example.invalid', 'Rehearsal Manager', randomBytes(16).toString('base64url')],
       ['photographer@studio.example.invalid', 'Rehearsal Photographer', randomBytes(16).toString('base64url')]];
     const hashes = await Promise.all(logins.map(([, , password]) => hashPassword(password)));
@@ -23,6 +28,7 @@ export async function seedDemo(database, { scale = 1, now = Date.now() } = {}) {
     const startOfEmployment = studioDay(midnight - 120 * dayLength);
     db.exec('BEGIN IMMEDIATE');
     try {
+      db.prepare("UPDATE installation SET kind = 'rehearsal', rehearsal_id = ? WHERE id = 1").run(randomUUID());
       const addEmployee = db.prepare(`
         INSERT INTO employees (id, name, email, role, color, is_admin, password_hash, employment_start, permission_role) VALUES (?,?,?,?,?,?,?,?,?)
       `);
@@ -110,7 +116,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(resolve(process.argv[1]
     console.log('Press Ctrl+C to stop and remove this rehearsal database.');
     const child = spawn(process.execPath, ['server.js'], { stdio: 'inherit', cwd: fileURLToPath(new URL('..', import.meta.url)),
       env: { ...process.env, DATABASE_PATH: database, FILE_STORAGE_DIRECTORY: join(directory, 'attachments'),
-        HOST: '127.0.0.1', PORT: '0', PUBLIC_ORIGIN: '', TLS_KEY_PATH: '', TLS_CERT_PATH: '', TRUST_PROXY_IP: '',
+        HOST: '127.0.0.1', PORT: '0', CONCEPT_REHEARSAL: '1', PUBLIC_ORIGIN: '', TLS_KEY_PATH: '', TLS_CERT_PATH: '', TRUST_PROXY_IP: '',
         SECURE_COOKIES: '0', ENABLE_WEB_PUSH: '0', FILE_RETENTION_DAYS: '30' } });
     for (const signal of ['SIGINT','SIGTERM']) process.once(signal, () => child.kill());
     await new Promise((accept, reject) => { child.once('error', reject); child.once('exit', accept); });

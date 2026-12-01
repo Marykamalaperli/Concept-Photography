@@ -458,14 +458,16 @@ test('project access, client categories and financial history follow project ass
 });
 
 test('delegated review grants are scoped, audited and revoked on the next request', async (t) => {
-  const { manager, staff, other } = await fixture(t);
+  const { manager, staff, other: previous, signIn } = await fixture(t);
   const draft = await staff('operations/plan', { date: future, entries: [planned('Edited draft')] });
   await staff('operations/submit-plan', { id: draft.id });
-  await assert.rejects(other('reviews'), { status: 403 });
-  await assert.rejects(other('roles', { role: 'Photographer', permissions: ['review-plans'] }), { status: 403 });
+  await assert.rejects(previous('reviews'), { status: 403 });
+  await assert.rejects(previous('roles', { role: 'Photographer', permissions: ['review-plans'] }), { status: 403 });
   await assert.rejects(manager('roles', { role: 'Photographer', permissions: ['manage-finances'] }), { status: 400 });
   await manager('roles/assign', { employeeId: 3, role: 'Photographer' });
   await manager('roles', { role: 'Photographer', permissions: ['review-plans'] });
+  assert.equal((await previous('session')).actor, null);
+  const other = await signIn('photographer');
   const queue = await other('reviews');
   assert.equal(queue.plans[0].id, draft.id);
   assert.deepEqual(queue.requests, []);
@@ -570,7 +572,7 @@ test('a saved encrypted departure can be imported after reauthentication only by
 });
 
 test('delegated business permissions are limited to their record scope and revoked within an active session', async (t) => {
-  const { manager, staff, other } = await fixture(t);
+  const { manager, staff: previous, other, signIn } = await fixture(t);
   const scopedClient = await manager('clients', { name: 'Assigned customer', phone: '9000000001' });
   const otherClient = await manager('clients', { name: 'Other customer', phone: '9000000002' });
   const otherProject = await manager('projects', { clientId: otherClient.id, name: 'Unrelated project', category: 'Portrait' });
@@ -578,6 +580,8 @@ test('delegated business permissions are limited to their record scope and revok
     'manage-resources', 'review-tasks'];
   await manager('roles/assign', { employeeId: 2, role: 'Video Editor' });
   await manager('roles', { role: 'Video Editor', permissions: selected });
+  assert.equal((await previous('session')).actor, null);
+  const staff = await signIn('editor');
   assert.equal((await staff('scoped-work')).clients.length, 0);
   await manager('scopes', { kind: 'client', employeeId: 2, recordId: scopedClient.id, enabled: true });
   assert.equal((await staff('scoped-work')).clients[0].id, scopedClient.id);
