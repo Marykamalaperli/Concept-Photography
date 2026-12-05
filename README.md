@@ -1,38 +1,31 @@
-# Concept Photography Office Workspace
+# Concept Photography Workspace
 
-Concept Photography’s admin and employee portals run on one Node.js server with SQLite. The server serves the website, authenticated API, private calendars, and the in-app reminder scheduler from the same origin.
+The admin and employee portals run on one Node.js 24+ server with SQLite. The application serves the website, authenticated API, private calendars and reminders from the same origin.
 
-## Run locally
+## Cloud deployment direction
 
-Install Node.js 24 or newer. Run these commands from the repository root.
+The owner has superseded the office-hosting plan. Production must run entirely on an independent online host, with persistent private storage and HTTPS at `https://workspace.conceptphotography.co.in`. The office computer, office router, Windows startup tasks and local tunnel are not production dependencies.
+
+This branch is a cleanup candidate, not a deployed or approved cloud release. Do not merge into live main, change existing DNS or retire legacy services before the approved migration and acceptance gates. See [Cloud preparation and acceptance](docs/CLOUD_DEPLOYMENT.md).
+
+## Development and verification
+
+From a reviewed checkout with Node.js 24 or newer:
 
 ```sh
 npm ci
-npm run create-local-admin -- admin@example.invalid
-npm start
+npm run demo
+npm run verify:release
 ```
 
-Enter the admin password at the terminal prompt, then open http://127.0.0.1:3000. The workspace starts empty. For isolated development, set `DATABASE_PATH` to a temporary SQLite file. Copy [.env.example](.env.example) to `.env` for persistent local settings. These settings can live outside the source checkout through environment variables.
+The demo uses isolated synthetic data and is not a production installation. The release verification runs the core test suite, dependency audit, Pages build and synthetic migration. The existing Pages launcher is optional and is not a backend host. The live Pages and Supabase services must remain unchanged until an explicit cutover.
 
-For a guided rehearsal, run `npm ci` and `npm run demo`. Open the loopback address printed by the command and use the separate, randomly generated administrator and employee credentials. The demo creates a temporary SQLite file and attachment directory with synthetic schedules, attendance, approvals, files workflow and finance records. Press Ctrl+C to stop and delete the rehearsal. Use `npm run demo -- 20` for a larger dataset with 80 employees, 480 clients and shoots.
+## Recovery and documentation
 
-## Office deployment and operations
+- [Cloud preparation](docs/CLOUD_DEPLOYMENT.md)
+- [Migration tooling](docs/MIGRATION.md)
+- [Account management](docs/ACCOUNT_MANAGEMENT.md)
+- [Font license](docs/FONT_LICENSES.md)
+- [Previous Windows release and instructions](https://github.com/Marykamalaperli/Concept-Photography/tree/v1.0.0-rc.4)
 
-- [Production handover and office rehearsal](docs/PRODUCTION_HANDOVER.md)
-- [Start here on Windows](START_HERE.md)
-- [Windows installation, HTTPS, startup and updates](docs/INSTALLATION.md)
-- [Legacy data export, rehearsal and migration](docs/MIGRATION.md)
-- [Office network preflight and production acceptance checklist](docs/PRODUCTION_ACCEPTANCE.md)
-- [Architecture, security, backup recovery and staff guides](docs/OPERATIONS.md)
-- [Development progress and remaining requirements](DEVELOPMENT_PROGRESS.md)
-- [Dependency and cost audit](docs/ZERO_COST_AUDIT.md)
-
-## Checks and GitHub Pages
-
-```sh
-npm test
-npm run build:pages
-node scripts/audit-pages.js
-```
-
-The Pages build creates a public studio launcher in `dist/`. Set `WORKSPACE_URL` when building it to provide the HTTPS link to the office server. The launcher also accepts a workspace address when this setting is empty. Run the Lighthouse audit with Chrome or Chromium available. GitHub Actions tests the migration branch on Linux and Windows. Publishing the launcher is separate from building and testing it.
+Older office-centric handover, setup, acceptance and operations documents retained in this branch are historical, not authorization to perform a Windows rollout. Their database recovery and migration principles remain useful; follow the cloud preparation document for current deployment gates. Never publish real records, private files, secrets or licensed font archives in this public repository.
