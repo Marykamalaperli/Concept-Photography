@@ -319,7 +319,9 @@ function renderChrome() {
       <span class="brand-studio"><img class="brand-mark" src="./brand-mark.png" width="34" height="34" alt="">
         <span><strong>Concept</strong><small>Photography</small></span>
       </span>
-      <span class="brand-agency">${hasRioDrawerLogo ? `<img src="./${rioDrawerLogo}" alt="">` : 'Rio Ad Agency'}</span>
+      <span class="brand-agency">${hasRioDrawerLogo ? `<span class="rio-mark brand-agency-frame">
+        <img src="./${rioDrawerLogo}" width="1080" height="1080" alt="">
+      </span>` : 'Rio Ad Agency'}</span>
     </a>
     <nav class="nav" aria-label="Workspace">
       ${navGroups.map(([title, keys]) => {

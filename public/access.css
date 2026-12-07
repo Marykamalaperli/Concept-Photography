@@ -171,13 +171,24 @@ input,select,textarea{min-width:0;background:var(--white);color:var(--ink);borde
   height:auto;
   filter:drop-shadow(0 0 1px #fff7);
 }
-.auth-agency-mark{
-  width:clamp(64px,7vw,96px);
-  height:clamp(48px,5.2vw,70px);
-  object-fit:contain;
-  padding:5px;
+.rio-mark{
+  display:block;
+  position:relative;
+  overflow:hidden;
   border-radius:var(--radius);
   background:#fff;
+}
+.rio-mark img{
+  position:absolute;
+  inset:50% auto auto 50%;
+  width:var(--rio-logo-width,100%);
+  height:auto;
+  object-fit:contain;
+  transform:translate(var(--rio-logo-x,-50%),var(--rio-logo-y,-50%));
+}
+.auth-agency-frame{
+  width:clamp(112px,10.7vw,148px);
+  aspect-ratio:1.64;
 }
 .auth-aside-copy span{display:block;width:32px;height:2px;background:var(--nav-focus);margin-bottom:15px}
 .auth-aside-copy h2{font-size:clamp(32px,3.8vw,48px);font-weight:800;line-height:1.07}
@@ -259,7 +270,7 @@ input,select,textarea{min-width:0;background:var(--white);color:var(--ink);borde
 @media(max-width:700px){
   .signed-out main{min-height:100dvh;padding:12px}
   .auth-layout{grid-template-columns:1fr;min-height:0;width:min(440px,100%);border-radius:8px}
-  .auth-aside{min-height:181px;padding:15px 18px}
+  .auth-aside{min-height:188px;padding:15px 18px}
   .auth-photo img{object-position:center 52%}
   .auth-aside-copy h2{font-size:24px}
   .auth-aside-copy span{width:22px;margin-bottom:7px}

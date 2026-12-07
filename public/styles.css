@@ -2,7 +2,13 @@
 .brand{display:grid;gap:8px;margin:0 8px 25px;padding:0 0 17px;border-bottom:1px solid var(--nav-lines)}
 .brand-studio{display:flex;gap:10px;align-items:center}
 .brand-agency{padding-inline-start:44px;color:var(--nav-muted);font-size:12px;font-weight:600}
-.brand-agency img{display:block;width:min(100%,132px);height:39px;object-fit:contain;padding:4px;border-radius:var(--radius);background:#fff}
+.brand-agency-frame{
+  --rio-logo-width:118%;
+  --rio-logo-x:-51.7%;
+  --rio-logo-y:-50.8%;
+  width:min(100%,144px);
+  aspect-ratio:2.5;
+}
 .brand-mark{display:block;flex:none;object-fit:contain}
 .brand strong,.brand small{display:block}
 .brand strong{font:720 18px/1.1 var(--font-primary)}

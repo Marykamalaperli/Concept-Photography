@@ -49,7 +49,8 @@ export function accessView({ title, description, content, hasRioLogo = false }) 
       </picture>
       <div class="auth-marks">
         <img class="auth-brand" src="./sign-in-logo.png" width="108" height="154" alt="" fetchpriority="low">
-        ${hasRioLogo ? `<img class="auth-agency-mark" src="./${rioSignInLogo}" alt="" fetchpriority="low">` : ''}
+        ${hasRioLogo ? `<span class="rio-mark auth-agency-frame"><img class="auth-agency-mark"
+          src="./${rioSignInLogo}" width="1080" height="1080" alt="" fetchpriority="low"></span>` : ''}
       </div>
       <div class="auth-aside-copy">
         <span aria-hidden="true"></span><h2>Concept<br>Photography</h2>

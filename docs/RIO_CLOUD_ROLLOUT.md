@@ -32,7 +32,7 @@ test -s public/rio-ad-agency-stacked.png
 test -s public/rio-ad-agency-horizontal.png
 ```
 
-The two PNGs should contain the original artwork with transparent margins and sufficient contrast. Compare the files in the staging checkout with the approved original assets. The app displays text branding if a logo file is absent. Treat missing or unverified artwork as an open release check even if the app and CI build successfully. If Git reports unapproved local changes, reconcile them before proceeding.
+Compare the two PNGs in the staging checkout with the approved originals. The sign-in page and drawer trim the outer white margins in the layout and keep a white background behind the artwork for contrast. The app displays text branding if a logo file is absent. Treat missing or unverified artwork as an open release check even if the app and CI build successfully. If Git reports unapproved local changes, reconcile them before proceeding.
 
 ## 2. Take and verify a backup
 

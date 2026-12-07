@@ -13,11 +13,13 @@ const brandAssets = ['concept-logo.png', 'brand-mark.png'];
 async function renderAccess(entry, slot, content, scriptName) {
   const iconPath = /\.\/icons\/([a-z0-9-]+)\.svg/g;
   const icons = [...new Set([...content.matchAll(iconPath)].map(([path]) => path))];
+  const rioSource = `./${rioSignInLogo}`;
   const dataUrl = async (base, asset, type) => `data:${type};base64,${(await readFile(new URL(asset, base))).toString('base64')}`;
-  const [css, photo, logo, iconData, appearance, script] = await Promise.all([
+  const [css, photo, logo, rioLogo, iconData, appearance, script] = await Promise.all([
     readFile(new URL('access.css', publicFiles), 'utf8'),
     dataUrl(publicFiles, 'sign-in.avif', 'image/avif'),
     dataUrl(publicFiles, 'sign-in-logo.png', 'image/png'),
+    content.includes(rioSource) ? dataUrl(import.meta.url, 'rio-ad-agency-launcher.webp', 'image/webp') : '',
     Promise.all(icons.map((path) => dataUrl(packages, `lucide-static/${path.slice(2)}`, 'image/svg+xml'))),
     readFile(new URL('theme.js', publicFiles), 'utf8'),
     scriptName ? build({
@@ -27,6 +29,7 @@ async function renderAccess(entry, slot, content, scriptName) {
   ]);
   const inlineIcons = new Map(icons.map((path, index) => [path, iconData[index]]));
   const body = content.replace('./sign-in.avif', photo).replace('./sign-in-logo.png', logo)
+    .replace(rioSource, () => rioLogo)
     .replace(iconPath, (path) => inlineIcons.get(path));
   const scriptHashes = [appearance, script].filter(Boolean)
     .map((source) => "'sha256-" + createHash('sha256').update(source).digest('base64') + "'").join(' ');
@@ -75,7 +78,6 @@ async function pagesLauncher(workspace) {
   const entry = await readFile(new URL('pages.html', import.meta.url), 'utf8');
   const assets = [...brandAssets, 'sign-in.webp'];
   const hasRioLogo = existsSync(new URL(rioSignInLogo, publicFiles));
-  if (hasRioLogo) assets.push(rioSignInLogo);
   await Promise.all(assets.map((asset) => cp(new URL(asset, publicFiles), new URL(asset, output))));
   return renderAccess(entry, '<!-- WORKSPACE_ACCESS -->', openWorkspaceView(workspace, hasRioLogo), workspace ? null : 'open-workspace.js');
 }
