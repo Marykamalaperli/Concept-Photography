@@ -1,8 +1,9 @@
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
+import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { accessView, appearanceField, workspaceAddress } from '../public/access-view.js';
+import { accessView, appearanceField, rioSignInLogo, workspaceAddress } from '../public/access-view.js';
 
 const output = new URL('../dist/', import.meta.url);
 const publicFiles = new URL('../public/', import.meta.url);
@@ -39,7 +40,7 @@ async function renderAccess(entry, slot, content, scriptName) {
   return entry.replace('<!-- ACCESS_HEAD -->', () => head).replace(slot, () => body);
 }
 
-function openWorkspaceView(workspace) {
+function openWorkspaceView(workspace, hasRioLogo) {
   let content;
   if (workspace) {
     const href = workspaceAddress(workspace).href.replaceAll('&', '&amp;').replaceAll('"', '&quot;').replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -65,6 +66,7 @@ function openWorkspaceView(workspace) {
   return accessView({
     title: 'Sign in',
     description: workspace ? 'Continue to your company workspace to sign in.' : 'Enter your workspace address to reach company sign-in.',
+    hasRioLogo,
     content: content + appearanceField(),
   });
 }
@@ -72,8 +74,10 @@ function openWorkspaceView(workspace) {
 async function pagesLauncher(workspace) {
   const entry = await readFile(new URL('pages.html', import.meta.url), 'utf8');
   const assets = [...brandAssets, 'sign-in.webp'];
+  const hasRioLogo = existsSync(new URL(rioSignInLogo, publicFiles));
+  if (hasRioLogo) assets.push(rioSignInLogo);
   await Promise.all(assets.map((asset) => cp(new URL(asset, publicFiles), new URL(asset, output))));
-  return renderAccess(entry, '<!-- WORKSPACE_ACCESS -->', openWorkspaceView(workspace), workspace ? null : 'open-workspace.js');
+  return renderAccess(entry, '<!-- WORKSPACE_ACCESS -->', openWorkspaceView(workspace, hasRioLogo), workspace ? null : 'open-workspace.js');
 }
 
 await rm(output, { recursive: true, force: true });

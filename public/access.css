@@ -157,14 +157,27 @@ input,select,textarea{min-width:0;background:var(--white);color:var(--ink);borde
 .auth-photo{position:absolute;inset:0}
 .auth-photo img{display:block;width:100%;height:100%;object-fit:cover;object-position:55% 55%}
 .auth-aside-copy{position:relative;z-index:2}
-.auth-brand{
+.auth-marks{
   position:absolute;
   z-index:2;
   inset-block-start:clamp(14px,2vw,26px);
   inset-inline-start:clamp(16px,2vw,26px);
+  display:flex;
+  align-items:center;
+  gap:12px;
+}
+.auth-brand{
   width:clamp(42px,4.5vw,57px);
   height:auto;
   filter:drop-shadow(0 0 1px #fff7);
+}
+.auth-agency-mark{
+  width:clamp(64px,7vw,96px);
+  height:clamp(48px,5.2vw,70px);
+  object-fit:contain;
+  padding:5px;
+  border-radius:var(--radius);
+  background:#fff;
 }
 .auth-aside-copy span{display:block;width:32px;height:2px;background:var(--nav-focus);margin-bottom:15px}
 .auth-aside-copy h2{font-size:clamp(32px,3.8vw,48px);font-weight:800;line-height:1.07}
@@ -250,7 +263,8 @@ input,select,textarea{min-width:0;background:var(--white);color:var(--ink);borde
   .auth-photo img{object-position:center 52%}
   .auth-aside-copy h2{font-size:24px}
   .auth-aside-copy span{width:22px;margin-bottom:7px}
-  .auth-brand{width:38px;inset-block-start:12px;inset-inline-start:17px}
+  .auth-marks{inset-block-start:12px;inset-inline-start:17px}
+  .auth-brand{width:38px}
   .auth-content{padding:25px 20px 28px}
   .auth-form{max-width:370px}
   .auth-description{margin-bottom:21px}

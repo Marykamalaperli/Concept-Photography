@@ -16,13 +16,15 @@ import { createRevenueViews } from './revenue-views.js';
 import { createFootageViews } from './footage-views.js';
 import { createWorksheetViews } from './worksheet-views.js';
 import { createOperationsViews } from './operations-views.js';
-import { appearanceField, loginView, passwordField, togglePassword, workspaceRequest } from './access-view.js';
+import { appearanceField, loginView, passwordField, rioDrawerLogo, togglePassword, workspaceRequest } from './access-view.js';
 import { cashReceiptComparison, financeCsv, financeGroups, financeReport, monthlyCashTrend } from './finance-report.js';
 import {
   currentPushSubscription, needsHomeScreen, preparePushWorker, subscribeToMobileAlerts, supportsMobileAlerts,
 } from './mobile-alerts.js';
 
 const webPushEnabled = Boolean(document.querySelector('meta[name="concept-web-push"]'));
+const hasRioSignInLogo = Boolean(document.querySelector('meta[name="rio-sign-in-logo"]'));
+const hasRioDrawerLogo = Boolean(document.querySelector('meta[name="rio-drawer-logo"]'));
 
 const main = document.querySelector('main');
 const sidebar = document.querySelector('#sidebar');
@@ -317,7 +319,7 @@ function renderChrome() {
       <span class="brand-studio"><img class="brand-mark" src="./brand-mark.png" width="34" height="34" alt="">
         <span><strong>Concept</strong><small>Photography</small></span>
       </span>
-      <span class="brand-agency">Rio Ad Agency</span>
+      <span class="brand-agency">${hasRioDrawerLogo ? `<img src="./${rioDrawerLogo}" alt="">` : 'Rio Ad Agency'}</span>
     </a>
     <nav class="nav" aria-label="Workspace">
       ${navGroups.map(([title, keys]) => {
@@ -363,7 +365,7 @@ function loginPage() {
   document.body.classList.add('signed-out');
   sidebar.innerHTML = '';
   topbar.innerHTML = '';
-  main.innerHTML = loginView(document.documentElement.dataset.themePreference);
+  main.innerHTML = loginView(document.documentElement.dataset.themePreference, hasRioSignInLogo);
 }
 
 main.addEventListener('click', (event) => {
@@ -1148,7 +1150,7 @@ function settingsPage() {
         <dd>${actionButton('Role permissions', 'role-permissions', 'shield', 'secondary')} ${viewLink('notifications', 'Device notifications')}</dd></div>
       <div><dt>Footage storage</dt><dd>Assign the employee responsible for verifying shoot storage.</dd>
         <dd>${viewLink('footage', 'Open footage storage')}</dd></div>
-      <div><dt>Retention and backup</dt><dd>Retention periods, backup destinations and HTTPS are configured on the office server.</dd>
+      <div><dt>Retention and backup</dt><dd>Retention, backup destinations and HTTPS are configured on the workspace host.</dd>
         <dd>${actionButton('Backup and recovery', 'office-backup', 'hard-drive', 'secondary')} ${viewLink('audit-history', 'Open audit history')}</dd></div>
     </dl>`;
 }
@@ -2469,8 +2471,8 @@ document.addEventListener('click', (event) => {
     case 'company-profile': accountViews.company(); break;
     case 'company-checklist': accountViews.checklist(); break;
     case 'office-backup':
-      openDialog('Backup and recovery', '', `<p>Run the scheduled backup from the authorized Windows server. Keep a separately stored copy and verify a restore during the office rehearsal.</p>
-        <p>Use <code>scripts\backup.ps1</code> for an on-demand backup. The audit history records access changes.</p>`);
+      openDialog('Backup and recovery', '', `<p>Use the existing backup service on the authorized workspace host. Check that encrypted backups reach the off-host destination and verify restoration on an isolated copy.</p>
+        <p>The company’s deployment record identifies the service and the approved backup procedure.</p>`);
       break;
     case 'retry-account-setup': loadAccountSetupInfo(); break;
     case 'generate-employee-password': {

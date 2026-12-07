@@ -6,13 +6,13 @@ import { promisify } from 'node:util';
 import { gzip } from 'node:zlib';
 import { createServer } from 'node:http';
 import { createServer as createSecureServer } from 'node:https';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { isIP } from 'node:net';
 import { openWorkspaceDatabase } from './lib/workspace-database.js';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loginView } from './public/access-view.js';
+import { loginView, rioDrawerLogo, rioSignInLogo } from './public/access-view.js';
 import { sqliteAdapter } from './sqlite-adapter.js';
 import { createApi } from './lib/workspace-api.js';
 import { refreshReminders } from './lib/reminders.js';
@@ -24,6 +24,7 @@ import { minimizeHistoricalDetails } from './lib/retention.js';
 if (process.platform !== 'win32') process.umask(0o077);
 
 const root = dirname(fileURLToPath(import.meta.url));
+const installedRioLogos = [rioSignInLogo, rioDrawerLogo].filter((file) => existsSync(resolve(root, 'public', file)));
 const nohemi = readNohemi();
 const nohemiCSS = nohemi ? readFileSync(resolve(root, 'public/nohemi.css'), 'utf8') : '';
 if (!nohemi) console.warn('NOHEMI is unavailable. Install the supplied archive with npm run install:font and restart the workspace.');
@@ -64,6 +65,7 @@ let api;
 let calendar;
 
 const assets = new Map([
+  ...installedRioLogos.map((file) => ['/' + file, ['public/' + file, 'image/png']]),
   ['/', ['public/index.html', 'text/html']],
   ['/access.css', ['public/access.css', 'text/css']],
   ['/theme.js', ['public/theme.js', 'text/javascript']],
@@ -190,11 +192,13 @@ const handle = async (req, res) => {
     const features = [
       /(?:^|;\s*)concept_session=[a-f0-9]{64}(?:;|$)/.test(req.headers.cookie ?? '') && '<meta name="concept-session" content="possible">',
       mobilePush && '<meta name="concept-web-push" content="enabled">',
+      installedRioLogos.includes(rioSignInLogo) && '<meta name="rio-sign-in-logo" content="available">',
+      installedRioLogos.includes(rioDrawerLogo) && '<meta name="rio-drawer-logo" content="available">',
       nohemi && `<link rel="preload" href="${nohemiPath}" as="font" type="font/ttf" crossorigin>`,
     ].filter(Boolean).join('\n  ');
     const content = path === '/' ? source.toString('utf8')
       .replace('<!-- ACCESS_HEAD -->', `${features}\n  <link rel="stylesheet" href="./access.css">\n  <script type="module" src="./start-workspace.js"></script>`)
-      .replace('<!-- SIGN_IN -->', () => loginView()) :
+      .replace('<!-- SIGN_IN -->', () => loginView(undefined, installedRioLogos.includes(rioSignInLogo))) :
       path === '/access.css' && nohemiCSS ? source.toString('utf8') + '\n' + nohemiCSS : source;
     res.writeHead(200, {
       'Content-Type': asset[1],

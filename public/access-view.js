@@ -1,3 +1,6 @@
+export const rioSignInLogo = 'rio-ad-agency-stacked.png';
+export const rioDrawerLogo = 'rio-ad-agency-horizontal.png';
+
 function accessIcon(name) {
   return `<i class="icon" aria-hidden="true" style="--icon:url('./icons/${name}.svg')"></i>`;
 }
@@ -37,14 +40,17 @@ export async function workspaceRequest(path, body, stateTag) {
   return path === 'state' ? { data: payload, tag: response.headers.get('ETag') } : payload;
 }
 
-export function accessView({ title, description, content }) {
+export function accessView({ title, description, content, hasRioLogo = false }) {
   return `<div class="auth-layout">
     <section class="auth-aside" aria-label="Concept Photography and Rio Ad Agency">
       <picture class="auth-photo">
         <source type="image/avif" srcset="./sign-in.avif">
         <img src="./sign-in.webp" width="600" height="750" alt="" fetchpriority="high">
       </picture>
-      <img class="auth-brand" src="./sign-in-logo.png" width="108" height="154" alt="" fetchpriority="low">
+      <div class="auth-marks">
+        <img class="auth-brand" src="./sign-in-logo.png" width="108" height="154" alt="" fetchpriority="low">
+        ${hasRioLogo ? `<img class="auth-agency-mark" src="./${rioSignInLogo}" alt="" fetchpriority="low">` : ''}
+      </div>
       <div class="auth-aside-copy">
         <span aria-hidden="true"></span><h2>Concept<br>Photography</h2>
         <p>Rio Ad Agency</p>
@@ -91,10 +97,11 @@ export function appearanceField(current = 'system') {
   </label>`;
 }
 
-export function loginView(appearance) {
+export function loginView(appearance, hasRioLogo = false) {
   return accessView({
     title: 'Sign in',
     description: 'Use your company email and password.',
+    hasRioLogo,
     content: `<form class="sign-in-fields" method="dialog" data-form="login">
       <label>Email address
         <span class="auth-input">${accessIcon('mail')}<input name="email" type="email" autocomplete="username" maxlength="254" placeholder="you@company.com" required></span>
