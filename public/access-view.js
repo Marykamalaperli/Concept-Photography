@@ -39,13 +39,16 @@ export async function workspaceRequest(path, body, stateTag) {
 
 export function accessView({ title, description, content }) {
   return `<div class="auth-layout">
-    <section class="auth-aside" aria-label="Concept Photography">
+    <section class="auth-aside" aria-label="Concept Photography and Rio Ad Agency">
       <picture class="auth-photo">
         <source type="image/avif" srcset="./sign-in.avif">
         <img src="./sign-in.webp" width="600" height="750" alt="" fetchpriority="high">
       </picture>
       <img class="auth-brand" src="./sign-in-logo.png" width="108" height="154" alt="" fetchpriority="low">
-      <div class="auth-aside-copy"><span aria-hidden="true"></span><h2>Concept<br>Photography</h2></div>
+      <div class="auth-aside-copy">
+        <span aria-hidden="true"></span><h2>Concept<br>Photography</h2>
+        <p>Rio Ad Agency</p>
+      </div>
     </section>
     <section class="auth-content" aria-labelledby="access-title">
       <div class="auth-form">

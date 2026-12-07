@@ -185,6 +185,7 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
 
   const document = await (await fetch(base)).text();
   assert.match(document, /<h1 id="access-title">Sign in<\/h1>/);
+  assert.match(document, /<p>Rio Ad Agency<\/p>/);
   assert.match(document, /name="email" type="email"/);
   assert.match(document, /name="password" type="password"/);
   assert.doesNotMatch(document, /Admin Dashboard|[Ss]etup token|[Ss]et up the first admin/);
@@ -393,9 +394,11 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   await clock(other, 'out', shootCoords, { shiftId: crewShift.id });
   assert.ok((await admin('shoot-done', { taskId: crew.id })).completed_at);
 
+  const handoffDay = studioDay(dayStart(date) + 7 * dayLength);
+  const deliveryDay = studioDay(dayStart(handoffDay) + dayLength);
   const handoff = { title: 'Edit crew photos', category: 'Editing', location: 'Office', parentShootId: crew.id,
-    employeeId: colleague.id, startAt: '2026-12-09T11:00:00+05:30', endAt: '2026-12-09T13:15:00+05:30',
-    deliveryDueAt: '2026-12-10T18:00:00+05:30' };
+    employeeId: colleague.id, startAt: handoffDay + 'T11:00:00+05:30', endAt: handoffDay + 'T13:15:00+05:30',
+    deliveryDueAt: deliveryDay + 'T18:00:00+05:30' };
   await other('tasks', handoff, 403);
   await admin('tasks', { ...handoff, parentShootId: open.id }, 409);
   await admin('tasks', { ...handoff, deliveryDueAt: handoff.startAt }, 400);

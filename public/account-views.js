@@ -1,6 +1,6 @@
 import { appearanceField, passwordField } from './access-view.js';
+import { staffRoles } from './staff-roles.js';
 
-const accessRoles = ['General Employee', 'Photographer', 'Videographer', 'Video Editor', 'Photo Editor', 'Data Storage Manager', 'Studio Assistant'];
 const employment = { employed: 'Employed', 'on-leave': 'On leave', departed: 'Departed' };
 const account = { active: 'Active', suspended: 'Suspended', deactivated: 'Deactivated', archived: 'Archived', 'credentials-needed': 'Credentials needed' };
 const statusTone = { active: 'sage', suspended: 'sand', deactivated: 'neutral', archived: 'neutral', 'credentials-needed': 'sand' };
@@ -38,7 +38,8 @@ export function createAccountViews({ e, heading, empty, tag, avatar, table, acti
   function resultList() {
     const search = filters.query.trim().toLowerCase();
     const shown = staff().filter((person) =>
-      (!search || [person.name, person.email, person.employee_code, person.role].some((value) => value?.toLowerCase().includes(search))) &&
+      (!search || [person.name, person.email, person.employee_code, person.role, person.permission_role]
+        .some((value) => value?.toLowerCase().includes(search))) &&
       (!filters.department || person.department === filters.department) &&
       (!filters.employment || person.employment_status === filters.employment) &&
       (!filters.status || person.account_status === filters.status) &&
@@ -75,7 +76,7 @@ export function createAccountViews({ e, heading, empty, tag, avatar, table, acti
         <dl class="employee-counts"><div><dt>Active</dt><dd>${active}</dd></div><div><dt>Inactive</dt><dd>${employees.length - active - archived}</dd></div>
           <div><dt>Archived</dt><dd>${archived}</dd></div></dl>
         <div class="employee-filters">
-          <label class="employee-search">Search employees<input type="search" data-directory="query" value="${e(filters.query)}" placeholder="Name, email, employee ID or designation"></label>
+          <label class="employee-search">Search employees<input type="search" data-directory="query" value="${e(filters.query)}" placeholder="Name, email, employee ID or role"></label>
           <label>Department<select data-directory="department">${option('', 'All departments')}${collection('department', filters.department)}</select></label>
           <label>Employment<select data-directory="employment">${option('', 'Any employment status')}${choices(employment, filters.employment)}</select></label>
           <label>Account status<select data-directory="status">${option('', 'Any account status')}${choices(account, filters.status)}</select></label>
@@ -114,7 +115,7 @@ export function createAccountViews({ e, heading, empty, tag, avatar, table, acti
         ${person ? `<input type="hidden" name="id" value="${person.id}">` : ''}
         <label class="full">Full name<input name="name" autocomplete="off" required maxlength="100" value="${e(person?.name)}"></label>
         <label class="full">Login email<input name="email" type="email" autocomplete="off" required maxlength="254" value="${e(person?.email)}"></label>
-        <label class="full">Access role<select name="accessRole">${accessRoles.map((key) => option(key, key === 'General Employee' ? 'Employee' : key, role)).join('')}</select></label>
+        <label class="full">Access role<select name="accessRole">${staffRoles.map((key) => option(key, key === 'General Employee' ? 'Employee' : key, role)).join('')}</select></label>
         ${needsCredential ? temporaryFields('employee-password', !person) : ''}
         <details class="account-section full"><summary>Personal details</summary><div class="form-grid">
           <label>Employee ID<input name="employeeCode" maxlength="24" value="${e(person?.employee_code)}" placeholder="Generate automatically"></label>

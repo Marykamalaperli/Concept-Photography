@@ -70,6 +70,7 @@ const assets = new Map([
   ['/styles.css', ['public/styles.css', 'text/css']],
   ['/offline-queue.js', ['public/offline-queue.js', 'text/javascript']],
   ['/account-views.js', ['public/account-views.js', 'text/javascript']],
+  ['/staff-roles.js', ['lib/staff-roles.js', 'text/javascript']],
   ['/audit-views.js', ['public/audit-views.js', 'text/javascript']],
   ['/scoped-views.js', ['public/scoped-views.js', 'text/javascript']],
   ['/review-views.js', ['public/review-views.js', 'text/javascript']],

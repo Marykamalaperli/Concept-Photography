@@ -313,8 +313,11 @@ function renderChrome() {
   };
   updateChrome(sidebar, `
     <button class="icon-button sidebar-close" type="button" aria-label="Close navigation" data-action="menu">${icon('x')}</button>
-    <a class="brand" href="#dashboard" aria-label="Concept Photography dashboard">
-      <img class="brand-mark" src="./brand-mark.png" width="34" height="34" alt=""><span><strong>Concept</strong><small>Photography</small></span>
+    <a class="brand" href="#dashboard" aria-label="Concept Photography and Rio Ad Agency dashboard">
+      <span class="brand-studio"><img class="brand-mark" src="./brand-mark.png" width="34" height="34" alt="">
+        <span><strong>Concept</strong><small>Photography</small></span>
+      </span>
+      <span class="brand-agency">Rio Ad Agency</span>
     </a>
     <nav class="nav" aria-label="Workspace">
       ${navGroups.map(([title, keys]) => {
