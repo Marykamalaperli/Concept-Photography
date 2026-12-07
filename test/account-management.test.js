@@ -171,8 +171,11 @@ test('employee invitations, profile edits, credential actions and archive lifecy
   assert.ok(!JSON.stringify(created).includes(initial));
   await assert.rejects(admin.call('employees', { ...payload, email: payload.email.toUpperCase() }), { status: 409 });
   const custom = await admin.call('employees', { ...payload, name: 'Second Employee', email: 'second@example.invalid',
-    employeeCode: 'studio-02', requirePasswordChange: false });
+    employeeCode: 'studio-02', requirePasswordChange: false, accessRole: 'Social Media Management - Concept' });
   assert.equal(custom.employee_code, 'STUDIO-02');
+  assert.equal(custom.permission_role, 'Social Media Management - Concept');
+  await admin.call('roles', { role: custom.permission_role, permissions: ['review-plans'] });
+  assert.ok((await admin.call('roles')).some((row) => row.role === custom.permission_role && row.permission === 'review-plans'));
   assert.equal(custom.password_change_required, 0);
   await assert.rejects(admin.call('employees', { ...payload, email: 'third@example.invalid', employeeCode: 'studio-02' }), { status: 409 });
   await assert.rejects(admin.call('employees', { id: custom.id, name: custom.name, email: custom.email, supervisorId: custom.id }), { status: 400 });
@@ -195,12 +198,15 @@ test('employee invitations, profile edits, credential actions and archive lifecy
   await assert.rejects(staff.call('employee-insights'), { status: 403 });
   assert.equal((await admin.call('state')).employees.find((row) => row.id === created.id).last_sign_in_at > 0, true);
   const email = 'crew@example.invalid';
-  const edited = await admin.call('employees', { id: created.id, name: 'Updated employee', email, accessRole: 'Video Editor' });
-  assert.equal(edited.permission_role, 'Video Editor');
+  const edited = await admin.call('employees', { id: created.id, name: 'Updated employee', email, accessRole: 'Rio Ad Agency Manager' });
+  assert.equal(edited.permission_role, 'Rio Ad Agency Manager');
   assert.equal(edited.department, 'Editing');
   assert.equal((await staff.call('session')).actor, null);
   await assert.rejects(staff.call('login', { email: payload.email, password: permanent }), { status: 401 });
-  await staff.call('login', { email, password: permanent });
+  const rioManager = await staff.call('login', { email, password: permanent });
+  assert.equal(rioManager.actor.is_admin, 0);
+  assert.deepEqual(rioManager.actor.permissions, []);
+  await assert.rejects(staff.call('employee-insights'), { status: 403 });
   await other.call('login', { email, password: permanent });
   await admin.call('employees/revoke-sessions', { id: created.id });
   assert.equal((await other.call('session')).actor, null);

@@ -168,6 +168,7 @@ input,select,textarea{min-width:0;background:var(--white);color:var(--ink);borde
 }
 .auth-aside-copy span{display:block;width:32px;height:2px;background:var(--nav-focus);margin-bottom:15px}
 .auth-aside-copy h2{font-size:clamp(32px,3.8vw,48px);font-weight:800;line-height:1.07}
+.auth-aside-copy p{margin-top:6px;font-size:clamp(14px,2vw,20px);font-weight:650;line-height:1.25}
 .auth-content{display:grid;place-items:center;padding:40px clamp(24px,4vw,60px)}
 .auth-form{width:min(100%,350px)}
 .auth-form h1{font-size:clamp(31px,4vw,43px);font-weight:750;line-height:1.12}
@@ -245,7 +246,7 @@ input,select,textarea{min-width:0;background:var(--white);color:var(--ink);borde
 @media(max-width:700px){
   .signed-out main{min-height:100dvh;padding:12px}
   .auth-layout{grid-template-columns:1fr;min-height:0;width:min(440px,100%);border-radius:8px}
-  .auth-aside{min-height:155px;padding:15px 18px}
+  .auth-aside{min-height:181px;padding:15px 18px}
   .auth-photo img{object-position:center 52%}
   .auth-aside-copy h2{font-size:24px}
   .auth-aside-copy span{width:22px;margin-bottom:7px}

@@ -1,5 +1,7 @@
 .sidebar{position:fixed;inset:0 auto 0 0;width:var(--sidebar);background:var(--night);color:var(--night-ink);display:flex;flex-direction:column;z-index:5;padding:24px 13px 18px;overflow:auto;scrollbar-width:thin}
-.brand{display:flex;gap:10px;align-items:center;margin:0 8px 25px;padding:0 0 17px;border-bottom:1px solid var(--nav-lines)}
+.brand{display:grid;gap:8px;margin:0 8px 25px;padding:0 0 17px;border-bottom:1px solid var(--nav-lines)}
+.brand-studio{display:flex;gap:10px;align-items:center}
+.brand-agency{padding-inline-start:44px;color:var(--nav-muted);font-size:12px;font-weight:600}
 .brand-mark{display:block;flex:none;object-fit:contain}
 .brand strong,.brand small{display:block}
 .brand strong{font:720 18px/1.1 var(--font-primary)}

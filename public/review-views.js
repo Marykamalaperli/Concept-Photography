@@ -1,5 +1,5 @@
 import { businessLabels } from './scoped-views.js';
-const roles = ['Photographer', 'Videographer', 'Video Editor', 'Photo Editor', 'Data Storage Manager', 'Studio Assistant', 'General Employee'];
+import { staffRoles as roles } from './staff-roles.js';
 const capabilities = {
   'review-plans': 'Review daily plans',
   'review-tasks': 'Review task changes and completions',
