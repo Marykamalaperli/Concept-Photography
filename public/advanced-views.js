@@ -427,8 +427,8 @@ export function createAdvancedViews(ui) {
     `, 'Assign shift'));
   }
 
-  function exception(id) {
-    modal('Raise attendance request','A reviewer will compare the requested times with the recorded attempt.',form('studio/shifts/exception', `
+  function exception(id, warning) {
+    modal('Raise attendance request',warning ? e(warning) : 'A reviewer will compare the requested times with the recorded attempt.',form('studio/shifts/exception', `
       ${hidden('attemptId',id)}${version(null)}
       ${field('clockIn','Requested check-in (IST)','',{type:'time',required:true})}
       ${field('clockOut','Requested check-out (IST)','',{type:'time'})}
@@ -612,6 +612,8 @@ export function createAdvancedViews(ui) {
       return modal('Review attendance request',e(row.employee_name) + ' · ' + e(row.day_from),form('hr/review', `
         ${version(row)}${select('status','Decision',[['approved','Approve'],['declined','Decline']],'approved')}
         <p class="full">Attempt ${timestamp(row.attempted_at)} · Requested ${timestamp(row.clock_in)}</p>
+        ${field('correctedClockIn','Corrected check-in (IST)','',{type:'time'})}
+        ${field('correctedClockOut','Corrected check-out (IST)','',{type:'time'})}
         ${field('note','Decision note','',{type:'textarea',full:true,maxlength:400})}
       `, 'Save decision'));
     }

@@ -165,6 +165,12 @@ test('assigned windows enforce server time, retain attempts separately and honor
   assert.equal(db.prepare('SELECT clock_out FROM attendance WHERE id=?').get(attendance.id).clock_out,instant('15:00:00'));
   assert.equal((await manager('studio/shifts')).departures[0].reason,'Family appointment');
   assert.equal((await manager('studio/attendance.pdf?employee=2&date='+day+'&period=day')).headers['Content-Type'],'application/pdf');
+  const pending = await crew('studio/shifts/exception',{attemptId:attempt.id,clockIn:'07:45',reason:'Follow-up with evidence'});
+  const corrected = await manager('hr/review',{id:pending.id,editRevision:0,status:'approved',correctedClockIn:'07:47',note:'Checked the office access log'});
+  assert.equal(corrected.clock_in,instant('07:47:00'));
+  assert.equal((await crew('studio/shifts')).attempts[0].attempted_at,instant('07:50:00'));
+  const audit = db.prepare("SELECT details FROM business_audit WHERE subject='attendance correction' AND record_id=? AND action='approved'").get(pending.id);
+  assert.equal(JSON.parse(audit.details).requestedIn,instant('07:45:00'));
 });
 
 test('owned tasks and linked shoot register enforce access and export the verified spreadsheet columns', async (t) => {

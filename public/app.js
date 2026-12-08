@@ -2348,7 +2348,7 @@ function clockAction(button, taskId) {
       showToast(`Clocked ${action}. Time and location recorded.`);
       await refreshAfterSave();
     } catch (error) {
-      if (error.attemptId) advancedViews.exception(error.attemptId);
+      if (error.attemptId) advancedViews.exception(error.attemptId,error.message);
       else throw error;
     } finally {
       button.lastChild.textContent = label;
