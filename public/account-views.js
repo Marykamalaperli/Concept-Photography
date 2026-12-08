@@ -1,4 +1,5 @@
 import { appearanceField, passwordField } from './access-view.js';
+import { belongsToCompany, companyLabel, companyNames } from './companies.js';
 import { staffRoles } from './staff-roles.js';
 
 const employment = { employed: 'Employed', 'on-leave': 'On leave', departed: 'Departed' };
@@ -20,7 +21,7 @@ export function generateTemporaryPassword() {
 
 export function createAccountViews({ e, heading, empty, tag, avatar, table, action, link, openDialog, form, day, time, state, actor }) {
   let filters;
-  const resetFilters = () => filters = { query: '', department: '', employment: '', status: '', location: '', sort: 'name' };
+  const resetFilters = () => filters = { query: '', company: '', role: '', department: '', employment: '', status: '', location: '', sort: 'name' };
   resetFilters();
 
   const staff = () => state().employees.filter((person) => !person.is_admin);
@@ -38,8 +39,12 @@ export function createAccountViews({ e, heading, empty, tag, avatar, table, acti
   function resultList() {
     const search = filters.query.trim().toLowerCase();
     const shown = staff().filter((person) =>
-      (!search || [person.name, person.email, person.employee_code, person.role, person.permission_role]
+      (!search || [person.name, person.email, person.employee_code, person.role, person.permission_role, companyLabel(person.company),
+        ...Object.entries(companyNames).filter(([id]) => belongsToCompany(person.company, id)).map(([, name]) => name)]
         .some((value) => value?.toLowerCase().includes(search))) &&
+      (!filters.company || (filters.company === 'review' ? !person.company : filters.company === 'both'
+        ? person.company === 'both' : belongsToCompany(person.company, filters.company))) &&
+      (!filters.role || person.permission_role === filters.role) &&
       (!filters.department || person.department === filters.department) &&
       (!filters.employment || person.employment_status === filters.employment) &&
       (!filters.status || person.account_status === filters.status) &&
@@ -52,15 +57,16 @@ export function createAccountViews({ e, heading, empty, tag, avatar, table, acti
       return left.name.localeCompare(right.name);
     });
     if (!shown.length) return empty('No employees match these filters.');
-    const register = table('Employee directory', ['Employee', 'Access', 'Department and location', 'Joined', 'Last sign-in', 'Profile'], shown.map((person) => [
+    const register = table('Employee directory', ['Employee', 'Access', 'Company / Organisation', 'Department and location', 'Joined', 'Last sign-in', 'Profile'], shown.map((person) => [
       `<div class="inline">${avatar(person)}<div><strong>${e(person.name)}</strong><small>${e(person.employee_code)} · ${e(person.role)}</small><small>${e(person.email)}</small></div></div>`,
-      `${badge(person)}<small>${e(employment[person.employment_status])}</small>`,
+      `${badge(person)}<small>${e(person.permission_role)} · ${e(employment[person.employment_status])}</small>`,
+      e(companyLabel(person.company)),
       `${e(person.department || '—')}<small>${e(person.assigned_location)}</small>`, e(person.employment_start || '—'), stamp(person.last_sign_in_at),
       button('View profile', 'employee-profile', 'user-round', person.id),
     ]));
     return `<div class="employee-table">${register}</div><ul class="employee-cards">${shown.map((person) =>
       `<li><div class="inline">${avatar(person)}<div><strong>${e(person.name)}</strong><small>${e(person.employee_code)} · ${e(person.role)}</small><small>${e(person.email)}</small></div></div>
-        <div>${badge(person)}<small>${e([person.department, person.assigned_location, employment[person.employment_status]].filter(Boolean).join(' · '))}</small>
+        <div>${badge(person)}<small>${e([companyLabel(person.company), person.permission_role, person.department, person.assigned_location, employment[person.employment_status]].filter(Boolean).join(' · '))}</small>
         <small>${person.employment_start ? 'Joined ' + e(person.employment_start) + ' · ' : ''}${stamp(person.last_sign_in_at)}</small></div>
         ${button('View profile', 'employee-profile', 'user-round', person.id)}</li>`).join('')}</ul>`;
   }
@@ -68,15 +74,18 @@ export function createAccountViews({ e, heading, empty, tag, avatar, table, acti
   function directory() {
     const employees = staff();
     const active = employees.filter((person) => person.account_status === 'active').length;
+    const toReview = employees.filter((person) => !person.company).length;
     const archived = employees.filter((person) => person.account_status === 'archived').length;
     return `${heading('Employees', 'Manage employee profiles, credentials and access.', `<div class="card-actions">
       ${button('Role permissions', 'role-permissions', 'shield')}${button('Access history', 'access-audit', 'list')}
       ${action('Add employee', 'new-employee', 'user-plus')}</div>`)}
       ${employees.length ? `<div class="employee-directory panel">
         <dl class="employee-counts"><div><dt>Active</dt><dd>${active}</dd></div><div><dt>Inactive</dt><dd>${employees.length - active - archived}</dd></div>
-          <div><dt>Archived</dt><dd>${archived}</dd></div></dl>
+          <div><dt>Archived</dt><dd>${archived}</dd></div><div><dt>Company review needed</dt><dd>${toReview}</dd></div></dl>
         <div class="employee-filters">
-          <label class="employee-search">Search employees<input type="search" data-directory="query" value="${e(filters.query)}" placeholder="Name, email, employee ID or role"></label>
+          <label class="employee-search">Search employees<input type="search" data-directory="query" value="${e(filters.query)}" placeholder="Name, email, employee ID, role or company"></label>
+          <label>Company / Organisation<select data-directory="company">${option('', 'All companies')}${choices(companyNames, filters.company)}${option('review', 'Review needed', filters.company)}</select></label>
+          <label>Access role<select data-directory="role">${option('', 'All roles')}${staffRoles.map((role) => option(role, role, filters.role)).join('')}</select></label>
           <label>Department<select data-directory="department">${option('', 'All departments')}${collection('department', filters.department)}</select></label>
           <label>Employment<select data-directory="employment">${option('', 'Any employment status')}${choices(employment, filters.employment)}</select></label>
           <label>Account status<select data-directory="status">${option('', 'Any account status')}${choices(account, filters.status)}</select></label>
@@ -112,10 +121,11 @@ export function createAccountViews({ e, heading, empty, tag, avatar, table, acti
       person ? 'Manage identity and employment details. Password resets are in Account actions.' :
         'Set up sign-in now. You can complete the remaining profile details later.',
       form('employees', `
-        ${person ? `<input type="hidden" name="id" value="${person.id}">` : ''}
+        ${person ? `<input type="hidden" name="id" value="${person.id}"><input type="hidden" name="editRevision" value="${person.edit_revision}">` : ''}
         <label class="full">Full name<input name="name" autocomplete="off" required maxlength="100" value="${e(person?.name)}"></label>
         <label class="full">Login email<input name="email" type="email" autocomplete="off" required maxlength="254" value="${e(person?.email)}"></label>
         <label class="full">Access role<select name="accessRole">${staffRoles.map((key) => option(key, key === 'General Employee' ? 'Employee' : key, role)).join('')}</select></label>
+        <label class="full">Company / Organisation<select name="company"${person?.company === null ? '' : ' required'}>${option('', person?.company === null ? 'Keep company under review' : 'Choose company')}${choices(companyNames, person?.company)}</select></label>
         ${needsCredential ? temporaryFields('employee-password', !person) : ''}
         <details class="account-section full"><summary>Personal details</summary><div class="form-grid">
           <label>Employee ID<input name="employeeCode" maxlength="24" value="${e(person?.employee_code)}" placeholder="Generate automatically"></label>
@@ -163,7 +173,7 @@ export function createAccountViews({ e, heading, empty, tag, avatar, table, acti
         ${pair('Employment status', employment[person.employment_status])}${pair('Last sign-in', person.last_sign_in_at ? day(person.last_sign_in_at) + ' · ' + time(person.last_sign_in_at) : 'Never signed in')}</dl></details>
       <details class="account-section"><summary>Personal details</summary><dl class="account-data">${pair('Mobile number', person.phone)}${pair('Address', person.postal_address)}
         ${pair('Emergency contact', person.emergency_contact)}</dl></details>
-      <details class="account-section"><summary>Employment</summary><dl class="account-data">${pair('Department', person.department)}${pair('Type', person.employment_type)}
+      <details class="account-section"><summary>Employment</summary><dl class="account-data">${pair('Company / Organisation', companyLabel(person.company))}${pair('Department', person.department)}${pair('Type', person.employment_type)}
         ${pair('Joining date', person.employment_start)}${pair('Supervisor', supervisor)}${pair('Assigned location', person.assigned_location)}</dl>
         <div class="card-actions">${link('payroll', 'Open payslips')}</div></details>
       <details class="account-section"><summary>Credentials and access</summary>
@@ -243,7 +253,7 @@ export function createAccountViews({ e, heading, empty, tag, avatar, table, acti
         ${person.is_admin ? `<label>Administrator name<input name="name" value="${e(person.name)}" maxlength="100" required></label>
           <label>Login email<input name="email" type="email" value="${e(person.email)}" maxlength="254" required></label>
           ${companyFields(info.company.name)}` : `<dl class="account-data full">${pair('Employee', person.name)}${pair('Login email', person.email)}
-            ${pair('Designation', person.role)}${pair('Company', info.company.name)}</dl>`}
+            ${pair('Designation', person.role)}${pair('Company / Organisation', companyLabel(person.company))}</dl>`}
         <div class="full account-rules"><h2>Work and location rules</h2>
           <p>Office hours are ${e(info.rules.work_start)}–${e(info.rules.work_end)} IST. Weekly day off is ${e(weekDays[info.rules.week_off])}.</p>
           <p>Location verifies attendance when you check in or out and may be checked during an authorized shift for automatic clock-out and return. End your shift to stop monitoring. Location tracking can pause when the browser is suspended.</p>

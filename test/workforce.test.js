@@ -238,7 +238,7 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   credentials.password = staffPassword;
   await staff('employees', { actorId: empty.actor.id, id: photographer.id }, 403);
   await staff('office', { actorId: empty.actor.id }, 403);
-  await admin('employees', { ...photographer, name: 'Lead Team Member' });
+  const updatedPhotographer = await admin('employees', { ...photographer, name: 'Lead Team Member' });
   assert.equal((await staff('state')).actor.name, 'Lead Team Member');
   const office = { latitude: 17.385, longitude: 78.4867, accuracy: 8 };
   const shootCoords = { ...office, latitude: 17.388 };
@@ -337,7 +337,7 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   assert.equal(JSON.parse(returned.site).name, 'Rooftop');
   const finished = await staff('task-action', { taskId: assigned.id, action: 'complete' });
   const correction = {
-    ...createShoot, id: assigned.id, title: 'Portrait shoot (updated)', location: 'New courtyard name',
+    ...createShoot, id: assigned.id, editRevision: (await admin('state')).tasks.find((task) => task.id === assigned.id).edit_revision, title: 'Portrait shoot (updated)', location: 'New courtyard name',
     startAt: '2026-11-21T23:00:00+05:30', endAt: '2026-11-22T02:30:00+05:30', mapsUrl: maps(office),
   };
   await admin('tasks', correction, 409);
@@ -358,7 +358,7 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   assert.deepEqual(afterEdit.attendance, tracked.attendance);
   assert.deepEqual(afterEdit.sessions, tracked.sessions);
   assert.equal(afterEdit.tasks.find((task) => task.id === assigned.id).title, correction.title);
-  assert.equal((await admin('tasks', { ...correction, additionalSites: [] })).additional_sites, '[]');
+  assert.equal((await admin('tasks', { ...correction, editRevision: edited.edit_revision, additionalSites: [] })).additional_sites, '[]');
 
   const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now());
   const payment = await admin('payments', { taskId: assigned.id, amount: '1000.50', date, note: 'Deposit' });
@@ -368,7 +368,7 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   const expense = await admin('expenses', { name: 'Travel', category: 'Transport', amount: '200', date });
   await admin('expenses', { id: expense.id, name: 'Travel', category: 'Transport', amount: '250.25', date });
   await staff('payments', { taskId: assigned.id, amount: '50', date }, 403);
-  await admin('employees', { ...photographer, name: 'Lead Team Member', password: 'Rotated example passphrase' });
+  await admin('employees', { ...photographer, editRevision: updatedPhotographer.edit_revision, name: 'Lead Team Member', password: 'Rotated example passphrase' });
   await staff('state', null, 401);
   await staff('login', credentials, 401);
   await staff('login', { ...credentials, password: 'Rotated example passphrase' });
@@ -387,10 +387,10 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   assert.deepEqual(crewOverview.tasks[0].crew.map((entry) => entry.employee_id).sort(), [photographer.id, colleague.id].sort());
   assert.equal(crewOverview.reminders[0].task_id, crew.id);
   assert.ok((await staff('state')).reminders.some((entry) => entry.task_id === crew.id));
-  await admin('tasks', { ...createShoot, title: crew.title, id: crew.id, shootStatus: 'postponed' });
+  const postponedCrew = await admin('tasks', { ...createShoot, title: crew.title, id: crew.id, editRevision: crew.edit_revision, shootStatus: 'postponed' });
   await clock(other, 'in', shootCoords, { taskId: crew.id }, 403);
   assert.equal((await other('state')).reminders.length, 0);
-  await admin('tasks', { ...createShoot, title: crew.title, id: crew.id, shootStatus: 'booked', acknowledgedConflicts });
+  await admin('tasks', { ...createShoot, title: crew.title, id: crew.id, editRevision: postponedCrew.edit_revision, shootStatus: 'booked', acknowledgedConflicts });
   assert.equal((await other('state')).reminders[0].task_id, crew.id);
   const crewShift = await clock(other, 'in', shootCoords, { taskId: crew.id });
   await admin('shoot-done', { taskId: crew.id }, 409);
@@ -446,7 +446,8 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   assert.deepEqual(leaveWarning.conflicts.map(({ employee_id, leave_type }) => [employee_id, leave_type]), [[photographer.id, 'half']]);
   await staff('payment-due', { taskId: assigned.id, paymentDueOn: past }, 403);
   await admin('payment-due', { taskId: assigned.id, paymentDueOn: '2026-02-30' }, 400);
-  await admin('payment-due', { taskId: assigned.id, paymentDueOn: past });
+  const latestShoot = (await admin('state')).tasks.find((task) => task.id === assigned.id);
+  await admin('payment-due', { taskId: assigned.id, editRevision: latestShoot.edit_revision, paymentDueOn: past });
   const adjustment = await staff('hr/requests', { kind: 'time', from: past, clockIn: '09:00', clockOut: '11:30', reason: 'Forgot to clock in.' });
   await admin('hr/review', { id: adjustment.id, status: 'approved' });
   const pending = await staff('hr/requests', { kind: 'time', from: past, clockIn: '08:30', reason: 'Check with lead.' });

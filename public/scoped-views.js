@@ -1,3 +1,4 @@
+import { belongsToCompany, companyLabel } from './companies.js';
 export const businessLabels = {
   'create-clients': 'Create clients', 'edit-clients': 'Edit client profiles', 'manage-clients': 'View scoped client records',
   'create-projects': 'Create projects for scoped clients', 'edit-projects': 'Edit scoped projects',
@@ -64,13 +65,15 @@ export function createScopedViews(ui) {
 
   function assignment(projectId, shoot, existing) {
     const project = data.projects.find((row) => row.id === projectId);
-    const people = data.people;
+    const company = existing?.company ?? project.company;
+    const people = data.people.filter((person) => !company || belongsToCompany(person.company, company) || existing?.employee_id === person.id);
     const crew = existing ? JSON.parse(existing.crew) : [];
     const showPeople = shoot ? can('assign-crew') : can('assign-tasks');
     const priorEnd = existing ? existing.start_at + existing.estimate * 60_000 : null;
-    openDialog(existing ? 'Edit assignment' : shoot ? 'Schedule shoot' : 'Assign task', e(project.name), entryForm('tasks', `
+    openDialog(existing ? shoot ? 'Edit shoot' : 'Edit assignment' : shoot ? 'Schedule shoot' : 'Assign task', e(project.name), entryForm('tasks', `
       <input type="hidden" name="delegated" value="true"><input type="hidden" name="projectId" value="${projectId}">
-      ${existing ? `<input type="hidden" name="id" value="${existing.id}">` : ''}
+      ${company ? `<input type="hidden" name="company" value="${e(company)}"><p class="full field-note">${companyLabel(company)}</p>` : ''}
+      ${existing ? `<input type="hidden" name="id" value="${existing.id}"><input type="hidden" name="editRevision" value="${existing.edit_revision}">` : ''}
       <label class="full">Title<input name="title" required maxlength="100" value="${e(existing?.title)}"></label>
       ${shoot || existing ? `<input type="hidden" name="category" value="${e(existing?.category || 'Photo shoot')}">` :
         '<label class="full">Work type<select name="category"><option>Editing</option><option>Planning</option><option>Studio</option><option>Other</option></select></label>'}
@@ -88,6 +91,12 @@ export function createScopedViews(ui) {
         <label>Start (IST)<input name="startTime" type="time" required value="${existing ? timeInput(existing.start_at).slice(11) : ''}"></label>
         <label class="full">Estimate, minutes<input name="estimate" type="number" min="1" max="1440" required value="${existing?.estimate ?? 60}"></label>`}
       <label class="full">Location<input name="location" required maxlength="100" value="${e(existing?.location)}"></label>
+      ${shoot ? `<label>Booking status<select name="shootStatus">${['booked', 'postponed', 'cancelled'].map((status) =>
+        `<option value="${status}"${existing?.shoot_status === status ? ' selected' : ''}>${status}</option>`).join('')}</select></label>
+        <label>Priority<select name="priority"><option value="high"${existing?.priority !== 0 ? ' selected' : ''}>High</option><option value="normal"${existing?.priority === 0 ? ' selected' : ''}>Normal</option></select></label>
+        <label>Shoot type<input name="shootType" maxlength="100" value="${e(existing?.shoot_type)}"></label>
+        ${[['description','Description','description'],['requirements','Requirements','requirements'],['deliverables','Deliverables','deliverables'],['shootNotes','Notes','shoot_notes']]
+          .map(([key, label, column]) => `<label class="full">${label}<textarea name="${key}" maxlength="1600" rows="2">${e(existing?.[column])}</textarea></label>`).join('')}` : ''}
       <label class="full">Reason or scheduling note <input name="reason" maxlength="350"></label>`, 'Save assignment'));
   }
 

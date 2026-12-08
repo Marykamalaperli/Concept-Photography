@@ -1,3 +1,4 @@
+import { belongsToCompany, companyLabel, companyNames } from './companies.js';
 import { dailyHours } from './work-hours.js';
 import { assignedTo } from './attendance-policy.js';
 import { dayStart, dayLength, dateRange, weekday, isDayOff, leaveDays, leaveLedger, timeForDay } from './hr-policy.js';
@@ -31,6 +32,8 @@ export function createHrViews(ui) {
     shootEndLabel } = ui;
   let attendanceMonth = '';
   let attendancePerson = '';
+  let attendanceCompany = '';
+  let payrollCompany = '';
   let shootMonth = '';
   let shootFilter = 'all';
   let shootView = 'calendar';
@@ -42,7 +45,10 @@ export function createHrViews(ui) {
   const field = (label, content, full = false) => `<label${full ? ' class="full"' : ''}>${label}${content}</label>`;
   const options = (items, selected) => items.map(([key, label]) =>
     `<option value="${e(key)}" ${String(selected) === String(key) ? 'selected' : ''}>${e(label)}</option>`).join('');
-  const employees = () => state().employees.map((person) => [person.id, person.name]);
+  const companyOptions = (selected, all = false) => options([['', all ? 'All companies' : 'Company review needed'],
+    ...Object.entries(companyNames), ...(all ? [['review', 'Company review needed']] : [])], selected);
+  const membershipMatch = (row, filter) => !filter || (filter === 'review' ? !row.company : filter === 'both' ? row.company === 'both' : belongsToCompany(row.company, filter));
+  const employees = (company) => state().employees.filter((person) => membershipMatch(person, company)).map((person) => [person.id, person.name]);
   const personal = (records, person = actor().id) => records.filter((record) => record.employee_id === person);
   const calendarTag = (shoot) => tag(bookingLabels[bookingState(shoot)], bookingColors[bookingState(shoot)]);
   const dateTile = (date) => `<span class="hr-date-tile"><strong>${Number(date.slice(8))}</strong><small>${monthShort.format(dayStart(date))}</small></span>`;
@@ -98,7 +104,10 @@ export function createHrViews(ui) {
 
   function attendance() {
     const now = Date.now();
-    const person = employee(Number(attendancePerson)) ?? actor();
+    const candidates = state().employees.filter((record) => membershipMatch(record, attendanceCompany));
+    const person = candidates.find((record) => record.id === Number(attendancePerson)) ?? (attendanceCompany ? candidates[0] : actor());
+    if (!person) return `${heading('Attendance', 'Daily hours and time-change requests.')}<section class="panel hr-toolbar">
+      ${field('Company', `<select id="hr-attendance-company">${companyOptions(attendanceCompany, true)}</select>`)}${empty('No employees match this company.')}</section>`;
     const end = attendanceMonth && attendanceMonth !== today().slice(0, 7) ? monthEnd(attendanceMonth, day) : today();
     const start = attendanceMonth ? attendanceMonth + '-01' : day(dayStart(end) - 13 * dayLength);
     const data = dailyReport(person, dateRange(start, end), now).reverse();
@@ -114,7 +123,8 @@ export function createHrViews(ui) {
     const showRows = !manager() || !person.is_admin || requests.length || data.some((entry) => entry.present || entry.work > 0);
     const controls = `<div class="hr-toolbar">${monthPicker(attendanceMonth || today().slice(0, 7), 'attendance-month', !attendanceMonth || attendanceMonth === today().slice(0, 7))}
       ${attendanceMonth ? button('Last 14 days', 'attendance-recent', 'calendar-days') : ''}
-      ${manager() ? field('Employee', `<select id="hr-attendance-person">${options(employees(), person.id)}</select>`) : ''}</div>`;
+      ${manager() ? field('Company', `<select id="hr-attendance-company">${companyOptions(attendanceCompany, true)}</select>`) +
+        field('Employee', `<select id="hr-attendance-person">${options(employees(attendanceCompany), person.id)}</select>`) : ''}</div>`;
     return `${heading('Attendance', manager() ? 'Daily hours, time-change requests, and verified location records.' :
       'Review your check-in and check-out times and request a correction if needed.',
       manager() && showRows ? actionButton('Print or save PDF', 'print-attendance', 'printer', 'secondary') : '')}
@@ -141,7 +151,7 @@ export function createHrViews(ui) {
       return `<article class="hr-entry"><div><h3>${title}${review ? ` · ${e(person?.name)}` : ''}</h3><p class="hr-muted">${detail}</p><p class="hr-message">${e(request.reason)}</p></div>
         <div class="hr-inline">${tag(status, colors[request.status])}
           ${request.status === 'pending' ? review ? `${button('Approve', 'hr-approve', 'check', request.id)}${button('Decline', 'hr-decline', 'x', request.id)}` :
-            request.employee_id === actor().id ? button('Cancel', 'hr-cancel', 'x', request.id) : '' : ''}
+            request.employee_id === actor().id ? button('Edit request', 'hr-edit', 'pencil', request.id) + button('Cancel', 'hr-cancel', 'x', request.id) : '' : ''}
         </div></article>`;
     }).join('') : empty('No requests yet.');
   }
@@ -275,7 +285,7 @@ export function createHrViews(ui) {
 
   function boardTasks() {
     return state().tasks.filter((task) => task.category !== 'Photo shoot' && !task.is_open &&
-      (taskFilter === 'all' || task.employee_id === Number(taskFilter)));
+      (taskFilter === 'all' || assignedTo(task, Number(taskFilter))));
   }
 
   function taskBoard() {
@@ -324,7 +334,8 @@ export function createHrViews(ui) {
         <button type="button" class="hr-title-button" data-action="details" data-id="${task.id}">${e(task.title)}</button><p class="hr-muted">${manager() ? 'Timer' : 'Current task'}</p>
         </div>${manager() ? '<strong>' + duration(total) + '</strong>' : ''}</article>`),
       ...notes.map((entry) => `<article class="hr-entry"><div><h3 class="hr-message">${e(entry.note)}</h3><p class="hr-muted">Work log</p></div>
-        ${entry.minutes ? `<strong>${duration(entry.minutes * 60_000)}</strong>` : ''}</article>`),
+        <div class="hr-inline">${entry.minutes ? `<strong>${duration(entry.minutes * 60_000)}</strong>` : ''}
+          ${person === actor().id || manager() ? button('Edit work log', 'work-log-edit', 'pencil', entry.id) : ''}</div></article>`),
     ];
     return entries.slice(0, limit).join('') || empty('No work logged.');
   }
@@ -344,8 +355,8 @@ export function createHrViews(ui) {
   }
 
   function payslipRows(items, admin = false) {
-    return items.length ? table('Payslips', [...(admin ? ['Employee'] : []), 'Pay period', 'Gross pay', 'Deductions', 'Net pay', 'Notes', 'Actions'],
-      items.map((item) => [...(admin ? [e(employee(item.employee_id)?.name)] : []), monthTitle(item.period),
+    return items.length ? table('Payslips', [...(admin ? ['Employee', 'Company'] : []), 'Pay period', 'Gross pay', 'Deductions', 'Net pay', 'Notes', 'Actions'],
+      items.map((item) => [...(admin ? [e(employee(item.employee_id)?.name), e(companyLabel(item.company))] : []), monthTitle(item.period),
         money(item.gross_paise), money(item.deductions_paise), `<strong>${money(item.gross_paise - item.deductions_paise)}</strong>`, e(item.note || '—'),
         `<div class="card-actions">${actionButton('Print payslip', 'print-payslip', 'printer', 'secondary', item.id)}
           ${admin ? button('Edit', 'payslip-edit', 'pencil', item.id) : ''}</div>`])) : empty('No payslips have been published.');
@@ -353,7 +364,8 @@ export function createHrViews(ui) {
 
   function payroll() {
     return `${heading('Payslips', manager() ? 'Publish monthly payslips and review payroll records.' : 'View your published monthly payslips.',
-      manager() ? actionButton('Publish payslip', 'payslip-edit', 'plus') : '')}${panel(manager() ? 'Published payslips' : 'My payslips', payslipRows(state().payslips, manager()))}`;
+      manager() ? actionButton('Publish payslip', 'payslip-edit', 'plus') : '')}${panel(manager() ? 'Published payslips' : 'My payslips', (manager() ? `<div class="hr-toolbar">${field('Company', `<select id="hr-payroll-company">${companyOptions(payrollCompany, true)}</select>`)}</div>` : '') +
+        payslipRows(state().payslips.filter((item) => !payrollCompany || (item.company || 'review') === payrollCompany), manager()))}`;
   }
 
   function announcements() {
@@ -439,19 +451,20 @@ export function createHrViews(ui) {
       </div>`;
   }
 
-  function requestForm(kind, date) {
+  function requestForm(kind, date, item) {
     const isLeave = kind === 'leave';
-    const times = !isLeave && dailyReport(actor(), [date], Date.now())[0].times;
-    openDialog(isLeave ? 'Apply for leave' : 'Request a time change',
+    const times = !isLeave && (item ? { in: item.clock_in, out: item.clock_out } : dailyReport(actor(), [date], Date.now())[0].times);
+    openDialog(item ? isLeave ? 'Edit leave request' : 'Edit time-change request' : isLeave ? 'Apply for leave' : 'Request a time change',
       isLeave ? 'Half-day leave uses half a casual day. Leave beyond your earned balance is counted as unpaid.' :
         'Approved changes appear in your daily attendance report.', entryForm('hr/requests', `
         <input type="hidden" name="kind" value="${kind}">
+        ${item ? `<input type="hidden" name="id" value="${item.id}"><input type="hidden" name="editRevision" value="${item.edit_revision}">` : ''}
         ${field(isLeave ? 'From' : 'Date', `<input type="date" name="from" value="${date}" required ${isLeave ? '' : `max="${today()}"`}>`, !isLeave)}
-        ${isLeave ? field('To', `<input type="date" name="to" value="${date}" required>`) +
-          field('Leave type', `<select name="leaveType">${options(Object.entries(leaveLabels), 'casual')}</select>`, true) :
+        ${isLeave ? field('To', `<input type="date" name="to" value="${item?.day_to ?? date}" required>`) +
+          field('Leave type', `<select name="leaveType">${options(Object.entries(leaveLabels), item?.leave_type ?? 'casual')}</select>`, true) :
           field('Check-in time (IST)', `<input type="time" name="clockIn" value="${times.in == null ? '' : timeInput.format(times.in)}">`) +
           field('Check-out time (IST)', `<input type="time" name="clockOut" value="${times.out == null ? '' : timeInput.format(times.out)}">`)}
-        ${field('Reason', '<textarea name="reason" rows="3" required maxlength="800"></textarea>', true)}`, 'Send request'));
+        ${field('Reason', `<textarea name="reason" rows="3" required maxlength="800">${e(item?.reason)}</textarea>`, true)}`, item ? 'Save changes' : 'Send request'));
   }
 
   function settingsForm() {
@@ -505,6 +518,7 @@ export function createHrViews(ui) {
   function holidayForm(date) {
     const existing = state().holidays.find((holiday) => holiday.day === date);
     openDialog(existing ? 'Edit holiday' : 'Add holiday', '', entryForm('hr/holidays', `
+      ${existing ? `<input type="hidden" name="editRevision" value="${existing.edit_revision}">` : ''}
       ${field('Date', `<input type="date" name="day" value="${existing?.day ?? today()}" required ${existing ? 'readonly' : ''}>`)}
       ${field('Holiday name', `<input name="name" required maxlength="100" value="${e(existing?.name)}">`)}
       ${existing ? `<div class="full">${button('Remove holiday', 'holiday-remove', 'trash-2')}</div>` : ''}`, 'Save holiday'));
@@ -512,31 +526,35 @@ export function createHrViews(ui) {
 
   function payslipForm(id) {
     const item = state().payslips.find((record) => record.id === id);
-    openDialog(item ? 'Edit payslip' : 'Publish payslip', 'Payslips are visible to the selected employee when saved.',
+    openDialog(item ? 'Adjust payslip' : 'Publish payslip', 'Payslips are visible to the selected employee when saved.',
       entryForm('hr/payslips', `
       ${field('Employee', `<select name="employeeId" required ${item ? 'disabled' : ''}>${options(employees(), item?.employee_id)}</select>`)}
       ${field('Pay period', `<input type="month" name="period" value="${item?.period ?? today().slice(0, 7)}" max="${today().slice(0, 7)}" required ${item ? 'readonly' : ''}>`)}
-      ${item ? `<input type="hidden" name="employeeId" value="${item.employee_id}">` : ''}
+      ${item ? `<input type="hidden" name="employeeId" value="${item.employee_id}"><input type="hidden" name="id" value="${item.id}">
+        <input type="hidden" name="editRevision" value="${item.edit_revision}">` : ''}
+      ${field('Company / Organisation', `<select name="company">${companyOptions(item?.company)}</select>`)}
       ${field('Gross pay (₹)', `<input name="gross" type="number" min="0" max="999999999.99" step="0.01" value="${item ? item.gross_paise / 100 : ''}" required>`)}
       ${field('Deductions (₹)', `<input name="deductions" type="number" min="0" max="999999999.99" step="0.01" value="${item ? item.deductions_paise / 100 : 0}" required>`)}
-      ${field('Notes', `<textarea name="note" maxlength="800" rows="3">${e(item?.note)}</textarea>`, true)}`, item ? 'Save payslip' : 'Publish payslip'));
+      ${field('Notes', `<textarea name="note" maxlength="800" rows="3">${e(item?.note)}</textarea>`, true)}
+      ${item ? field('Adjustment reason', '<textarea name="correctionReason" required maxlength="350" rows="2"></textarea>', true) : ''}`, item ? 'Save changes' : 'Publish payslip'));
   }
 
   function announcementForm(id) {
     const item = state().announcements.find((record) => record.id === id);
     openDialog(item ? 'Edit announcement' : 'Post announcement', 'Everyone in the workspace can see announcements.',
       entryForm('hr/announcements', `
-      ${item ? `<input type="hidden" name="id" value="${id}">` : ''}
+      ${item ? `<input type="hidden" name="id" value="${id}"><input type="hidden" name="editRevision" value="${item.edit_revision}">` : ''}
       ${field('Title', `<input name="title" maxlength="100" required value="${e(item?.title)}">`, true)}
       ${field('Message', `<textarea name="message" rows="4" maxlength="1600" required>${e(item?.message)}</textarea>`, true)}
       ${item ? `<div class="full">${button('Remove announcement', 'announcement-remove', 'trash-2', id)}</div>` : ''}`, 'Save announcement'));
   }
 
-  function logForm() {
-    openDialog('Log work', 'Use this for work outside the task timer.', entryForm('hr/work-logs', `
-      ${field('Date', `<input type="date" name="day" max="${today()}" value="${today()}" required>`)}
-      ${field('Minutes', '<input name="minutes" type="number" min="0" max="1440" value="0" required>')}
-      ${field('Work summary', '<textarea name="note" maxlength="600" rows="4" required></textarea>', true)}`, 'Save log'));
+  function logForm(item) {
+    openDialog(item ? 'Edit work log' : 'Log work', 'Use this for work outside the task timer.', entryForm('hr/work-logs', `
+      ${item ? `<input type="hidden" name="id" value="${item.id}"><input type="hidden" name="editRevision" value="${item.edit_revision}">` : ''}
+      ${field('Date', `<input type="date" name="day" max="${today()}" value="${item?.day ?? today()}" required>`)}
+      ${field('Minutes', `<input name="minutes" type="number" min="0" max="1440" value="${item?.minutes ?? 0}" required>`)}
+      ${field('Work summary', `<textarea name="note" maxlength="600" rows="4" required>${e(item?.note)}</textarea>`, true)}`, item ? 'Save changes' : 'Save log'));
   }
 
   function blockForm(task) {
@@ -588,25 +606,32 @@ export function createHrViews(ui) {
     },
     'time-request': (_, value) => requestForm('time', value),
     'leave-request': () => requestForm('leave', today()),
+    'hr-edit': (_, __, id) => {
+      const item = state().hrRequests.find((row) => row.id === id);
+      if (item) requestForm(item.kind, item.day_from, item);
+    },
     'hr-settings': settingsForm,
     'holiday-edit': (_, value) => holidayForm(value),
     'holiday-remove': (button) => {
       if (confirm('Remove this holiday from the company calendar?')) {
-        applyAction(button, 'hr/holidays', { day: button.form.elements.day.value, remove: true }, 'Holiday removed.', true);
+        applyAction(button, 'hr/holidays', { day: button.form.elements.day.value, editRevision: button.form.elements.editRevision?.value, remove: true }, 'Holiday removed.', true);
       }
     },
     'payslip-edit': (_, __, id) => payslipForm(id),
     'announcement-edit': (_, __, id) => announcementForm(id),
     'announcement-remove': (button, _, id) => {
-      if (confirm('Remove this announcement?')) applyAction(button, 'hr/announcements', { id, remove: true }, 'Announcement removed.', true);
+      if (confirm('Remove this announcement?')) applyAction(button, 'hr/announcements', { id, editRevision: state().announcements.find((row) => row.id === id)?.edit_revision, remove: true }, 'Announcement removed.', true);
     },
-    'work-log': logForm,
+    'work-log': () => logForm(),
+    'work-log-edit': (_, __, id) => logForm(state().workLogs.find((row) => row.id === id)),
     'block-task': (_, __, id) => blockForm(state().tasks.find((task) => task.id === id)),
-    'hr-approve': (button, _, id) => applyAction(button, 'hr/review', { id, status: 'approved' }, 'Request approved.'),
-    'hr-decline': (button, _, id) => applyAction(button, 'hr/review', { id, status: 'declined' }, 'Request declined.'),
-    'hr-cancel': (button, _, id) => applyAction(button, 'hr/review', { id, status: 'cancelled' }, 'Request cancelled.'),
+    'hr-approve': (button, _, id) => applyAction(button, 'hr/review', { id, editRevision: state().hrRequests.find((row) => row.id === id)?.edit_revision, status: 'approved' }, 'Request approved.'),
+    'hr-decline': (button, _, id) => applyAction(button, 'hr/review', { id, editRevision: state().hrRequests.find((row) => row.id === id)?.edit_revision, status: 'declined' }, 'Request declined.'),
+    'hr-cancel': (button, _, id) => applyAction(button, 'hr/review', { id, editRevision: state().hrRequests.find((row) => row.id === id)?.edit_revision, status: 'cancelled' }, 'Request cancelled.'),
   };
   const filters = {
+    'hr-attendance-company': (value) => { attendanceCompany = value; attendancePerson = ''; },
+    'hr-payroll-company': (value) => { payrollCompany = value; },
     'hr-attendance-person': (value) => { attendancePerson = value; },
     'hr-shoot-filter': (value) => { shootFilter = value; },
     'hr-task-filter': (value) => { taskFilter = value; },

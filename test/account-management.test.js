@@ -1,3 +1,4 @@
+import { removeWorkspaceManagement } from '../scripts/migration/workspace-29-schema.js';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -74,7 +75,7 @@ test('clean provisioning is idempotent, requires first-use security, and recover
     const counts = await command('scripts/inspect-workspace-data.js', path);
     assert.equal(counts.code, 0);
     const inspected = JSON.parse(counts.stdout);
-    assert.equal(inspected.schema, 29);
+    assert.equal(inspected.schema, 30);
     assert.equal(inspected.provenance, 'workspace');
     assert.deepEqual(Object.entries(inspected.counts).filter(([, count]) => count > 0), [['employees', 1]]);
     const original = db.prepare('SELECT * FROM employees').get();
@@ -292,7 +293,8 @@ test('opening a prior workspace makes a verified pre-migration snapshot and pres
   db.exec("INSERT INTO expenses(name,category,amount_paise,spent_on) VALUES('Verified expense','Office',3200,'2026-11-01');");
   const client = clients(db)();
   await client.call('login', { email: 'owner@example.invalid', password: secret });
-  // Reverse the additive migration to exercise startup from the prior schema.
+  // Reverse the additive migrations to exercise startup from the prior schema.
+  removeWorkspaceManagement(db);
   db.exec('DROP INDEX unique_employee_code; DROP TRIGGER protect_primary_admin_access; DROP TRIGGER protect_primary_admin_delete; DROP TABLE installation;');
   for (const column of ['employee_code','department','postal_address','emergency_contact','employment_type','employment_status',
     'supervisor_id','assigned_location','access_state','password_change_required','profile_setup_required','policies_confirmed_at','last_sign_in_at']) {
@@ -303,7 +305,7 @@ test('opening a prior workspace makes a verified pre-migration snapshot and pres
 
   const upgraded = openWorkspaceDatabase(path, backups);
   try {
-    assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 29);
+    assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 30);
     assert.equal(upgraded.prepare('SELECT kind FROM installation').get().kind, 'legacy-unclassified');
     const employees = upgraded.prepare('SELECT * FROM employees ORDER BY id').all();
     assert.deepEqual(employees.map((row) => [row.id, row.password_hash, row.password_change_required, row.profile_setup_required, row.deactivated]),

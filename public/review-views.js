@@ -2,6 +2,8 @@ import { businessLabels } from './scoped-views.js';
 import { staffRoles as roles } from './staff-roles.js';
 const capabilities = {
   'review-plans': 'Review daily plans',
+  'review-shoots': 'Review shoot submissions for assigned companies',
+  'manage-finance': 'Manage payments and expenses for assigned companies',
   'review-tasks': 'Review task changes and completions',
   'review-attendance': 'Review shifts, leave and attendance corrections',
   'review-footage': 'Review footage storage',
@@ -28,6 +30,7 @@ export function createReviewViews(ui) {
   function roleSettings(matrix, selected = roles[0]) {
     const relevant = new Set(matrix.filter((r) => r.role === selected).map((r) => r.permission));
     openDialog('Role permissions', 'Changes apply to every employee with this access role.', entryForm('roles', `
+      <input type="hidden" name="priorPermissions" value="${e([...relevant].sort().join(','))}">
       <label class="full">Access role<select id="permission-role" name="role">
         ${roles.map((role) => `<option${role === selected ? ' selected' : ''}>${role}</option>`).join('')}
       </select></label>
@@ -38,18 +41,18 @@ export function createReviewViews(ui) {
 
   function assignment(person) {
     openDialog('Employee access role', e(person.name), entryForm('roles/assign', `
-      <input type="hidden" name="employeeId" value="${person.id}">
+      <input type="hidden" name="employeeId" value="${person.id}"><input type="hidden" name="editRevision" value="${person.edit_revision}">
       <label class="full">Access role<select name="role">
         ${roles.map((role) => `<option${role === person.permission_role ? ' selected' : ''}>${role}</option>`).join('')}
       </select></label>`, 'Save access role'));
   }
 
-  function decision(kind, id, state) {
+  function decision(kind, id, state, revision) {
     const [path, actionField, _states, idField] = decisions[kind];
     const required = state === 'rejected' || state === 'return' || state === 'returned' || kind === 'shift';
     openDialog(labels[state] + ' request', '', entryForm(path, `
       <input type="hidden" name="${idField}" value="${id}"><input type="hidden" name="${actionField}" value="${state}">
-      ${kind === 'request' ? '' : `<label class="full">${kind === 'shift' ? 'Internal shift review note' : 'Review note'}<textarea name="note" rows="3" maxlength="600"${required ? ' required' : ''}></textarea></label>`}
+      ${kind === 'request' ? `<input type="hidden" name="editRevision" value="${revision}">` : `<label class="full">${kind === 'shift' ? 'Internal shift review note' : 'Review note'}<textarea name="note" rows="3" maxlength="600"${required ? ' required' : ''}></textarea></label>`}
       ${kind === 'shift' ? '<label class="full">Feedback to share with the employee (optional)<textarea name="feedback" rows="3" maxlength="800"></textarea></label>' : ''}`,
     labels[state]));
   }
@@ -113,7 +116,7 @@ export function createReviewViews(ui) {
       'assign-access-role': (_button, _value, id) => assignment(employee(id)),
       'queued-review': (_button, value, id) => {
         const [kind, result] = value.split(':');
-        decision(kind, id, result);
+        decision(kind, id, result, queue?.requests.find((row) => row.id === id)?.edit_revision);
       },
     },
   };

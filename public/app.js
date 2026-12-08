@@ -1,3 +1,5 @@
+import { belongsToCompany, companyLabel, companyNames, operatingCompanies } from './companies.js';
+import { createShootSubmissionViews } from './shoot-submission-views.js';
 import { createAccountViews, generateTemporaryPassword } from './account-views.js';
 import { createInsightViews } from './insight-views.js';
 import { createAuditViews } from './audit-views.js';
@@ -46,6 +48,7 @@ const adminNav = [
   ['team', 'Employees', 'users'],
   ['schedule', 'Schedule', 'calendar-days'],
   ['shoot-calendar', 'Shoot calendar', 'camera'],
+  ['shoot-submissions', 'Shoot submissions', 'clipboard-check'],
   ['task-board', 'Tasks', 'columns-3'],
   ['footage', 'Footage storage', 'archive'],
   ['daily-plans', 'Daily plans', 'notebook-pen'],
@@ -70,6 +73,7 @@ const employeeNav = [
   ['dashboard', 'Dashboard', 'layout-dashboard'],
   ['schedule', 'My Schedule', 'calendar-days'],
   ['shoot-calendar', 'Shoot calendar', 'camera'],
+  ['shoot-submissions', 'Shoot submissions', 'clipboard-check'],
   ['task-board', 'Tasks', 'columns-3'],
   ['footage', 'Footage storage', 'archive'],
   ['daily-plans', 'Daily plans', 'notebook-pen'],
@@ -85,7 +89,7 @@ const employeeNav = [
 ];
 const navGroups = [
   ['Overview', ['dashboard', 'notifications']],
-  ['Scheduling', ['schedule', 'shoot-calendar', 'daily-plans', 'task-board', 'work']],
+  ['Scheduling', ['schedule', 'shoot-calendar', 'shoot-submissions', 'daily-plans', 'task-board', 'work']],
   ['People & hours', ['team', 'attendance', 'leave', 'work-log', 'employee-insights', 'payroll']],
   ['Studio operations', ['projects', 'clients', 'scoped-work', 'footage', 'approvals', 'reviews']],
   ['Finance', ['finances', 'revenue']],
@@ -102,7 +106,7 @@ const categories = {
 
 const initialState = () => ({
   hrSettings: { monthly_leave: 2, week_off: 0, required_minutes: 480, verification_grace_minutes: 5 },
-  projects: [], workPeriods: [], activeWorkPeriods: [], shiftReviews: [], footageChecks: [], personalAttendance: [], participatedTasks: [], locationVerificationPending: false, taskDrafts: [],
+  projects: [], workPeriods: [], activeWorkPeriods: [], shiftReviews: [], footageChecks: [], personalAttendance: [], participatedTasks: [], locationVerificationPending: false, taskDrafts: [], shootSubmissions: [],
   plans: [], taskChanges: [], operationNotices: [], assignableStaff: [],
   holidays: [], hrRequests: [], workLogs: [], payslips: [], announcements: [], attendanceGaps: [],
   office: null, employees: [], tasks: [], sessions: [], attendance: [], reminders: [], clients: [], requests: [], openWork: [], payments: [], expenses: [] });
@@ -147,6 +151,7 @@ let locationCheck = '';
 let clientSearch = '';
 let clientPage = 0;
 let financeMonth = '';
+let financeCompany = '';
 let accountSetupInfo;
 let accountSetupLoading = false;
 let accountSetupFailed = false;
@@ -175,7 +180,8 @@ const tag = (label, color) => `<span class="tag ${color}"><span class="dot"></sp
 
 const nav = () => manager() ? adminNav : [
   ...employeeNav,
-  ...(actor()?.permissions?.some((permission) => permission.startsWith('review-')) ? [['reviews', 'Review queue', 'inbox']] : []),
+  ...(state.financeLedger ? [['finances', 'Finances', 'wallet']] : []),
+  ...(actor()?.permissions?.some((permission) => permission.startsWith('review-') && permission !== 'review-shoots') ? [['reviews', 'Review queue', 'inbox']] : []),
   ...(actor()?.permissions?.some((permission) => Object.hasOwn(businessLabels, permission)) ? [['scoped-work', 'Client and project desk', 'briefcase']] : []),
 ];
 const pendingRequests = () => [...state.requests, ...state.hrRequests].filter((item) => item.status === 'pending');
@@ -428,7 +434,7 @@ function mapLink(site, named = false) {
 }
 
 function dashboard() {
-  if (!manager()) return hrViews.dashboard(helpViews.banner());
+  if (!manager()) return hrViews.dashboard(helpViews.banner() + shootSubmissionViews.summary());
   const now = Date.now();
   const date = today();
   const month = date.slice(0, 7);
@@ -694,8 +700,9 @@ dialog.addEventListener('close', () => {
 });
 
 function workControls(task) {
+  const supportingEditor = task.parent_shoot_id && task.employee_id !== actorId;
   if (!assignedTo(task, actorId) || task.shoot_status !== 'booked' || task.work_state !== 'ready' || task.completed_at) return '';
-  if (task.category !== 'Photo shoot' && !task.acknowledged_at) {
+  if (task.category !== 'Photo shoot' && !supportingEditor && !task.acknowledged_at) {
     return `<button type="button" class="btn primary" data-action="task-timer" data-value="acknowledge" data-id="${task.id}">Acknowledge task</button>`;
   }
   if (task.blocked_reason) {
@@ -719,9 +726,9 @@ function workControls(task) {
   return `<button type="button" class="btn primary" data-action="task-timer" data-value="${active ? 'pause' : 'start'}" data-id="${task.id}">
     ${icon(active ? 'pause' : 'play')}${active ? 'Pause timer' : 'Start timer'}</button>
     ${task.footage_id ? viewLink('footage', 'Open footage verification') : ''}
-    ${!task.footage_id && (manager() ? sessionsFor(task).some((session) => session.employee_id === actorId) : taskHasWork(task)) ? actionButton('Submit work for review', 'submit-completion', 'send', 'secondary', task.id) : ''}
+    ${!supportingEditor && !task.footage_id && (manager() ? sessionsFor(task).some((session) => session.employee_id === actorId) : taskHasWork(task)) ? actionButton('Submit work for review', 'submit-completion', 'send', 'secondary', task.id) : ''}
     ${!task.footage_id ? actionButton('Progress and draft', 'task-draft', 'pencil', 'secondary', task.id) : ''}
-    ${!task.footage_id ? actionButton('Block task', 'block-task', 'octagon-alert', 'secondary', task.id) : ''}`;
+    ${!supportingEditor && !task.footage_id ? actionButton('Block task', 'block-task', 'octagon-alert', 'secondary', task.id) : ''}`;
 }
 
 function taskDetails(task) {
@@ -738,6 +745,8 @@ function taskDetails(task) {
       ${sites.length > 1 ? `<div class="shoot-site-list"><strong>Shoot locations</strong><ul>
         ${sites.map((site) => `<li class="inline">${icon('map-pin')}<span>${e(site.name)}</span> ${mapLink(site, true)}</li>`).join('')}
       </ul></div>` : `<div class="inline">${icon('map-pin')}${e(task.location)} ${mapLink(sites[0])}</div>`}
+      ${task.company ? `<div>${e(companyLabel(task.company))}</div>` : ''}
+      ${task.shoot_type ? `<div>${e(task.shoot_type)}</div>` : ''}
       ${task.project_id ? `<div class="inline">${actionButton('View project', 'project-detail', 'folder-open', 'secondary', task.project_id)}</div>` : ''}
       ${task.footage_status ? `<div class="inline">${icon('archive')}<span>Footage · ${e(footageViews.label(task.footage_status))}</span></div>` : ''}
       ${task.source_shoot_title ? `<div class="inline">${icon('camera')}<span>Shoot · ${e(task.source_shoot_title)}</span></div>` : ''}
@@ -745,13 +754,15 @@ function taskDetails(task) {
       ${task.client_name ? `<div class="inline">${icon('contact-round')}${e(task.client_name)} · <a class="map-link" href="tel:${e(task.client_phone)}">${e(task.client_phone)}</a></div>` : ''}
       ${manager() && isShoot ? `<div class="inline">${icon('indian-rupee')}${money(task.income_paise)} expected income</div>` : ''}
     </div>
+    ${[['Description',task.description],['Requirements',task.requirements],['Deliverables',task.deliverables],['Shoot notes',task.shoot_notes]]
+      .filter(([, value]) => value).map(([label, value]) => `<p class="hr-task-note"><strong>${label}</strong><br>${e(value)}</p>`).join('')}
     ${task.blocked_reason ? `<p class="hr-task-note"><strong>Blocked</strong><br>${e(task.blocked_reason)}</p>` : ''}
     ${manager() ? `<div class="task-times">
       <div><small>Scheduled duration</small><strong>${duration(task.estimate * 60_000)}</strong></div>
       <div><small>${task.crew?.length > 1 ? 'Crew time tracked' : 'Time tracked'}</small><strong ${activeSession(task) ? `data-elapsed="${task.id}"` : ''}>${elapsed(task)}</strong></div>
     </div>` : activeSession(task) ? `<p class="hr-task-note">Current timer · <strong data-elapsed="${task.id}">${elapsed(task)}</strong></p>` : ''}
     ${editing ? `<div class="editing-handoff">
-      <div><strong>Editing · ${e(employee(editing.employee_id)?.name)}</strong><p>${shortDate.format(editing.start_at)} · ${time(editing.start_at)} – ${shootEndLabel(editing)} IST</p>
+      <div><strong>Editing · ${e(editing.crew?.map((person) => person.name).join(', ') || employee(editing.employee_id)?.name)}</strong><p>${shortDate.format(editing.start_at)} · ${time(editing.start_at)} – ${shootEndLabel(editing)} IST</p>
       <p>Delivery due ${shortDate.format(editing.delivery_due_at)} at ${time(editing.delivery_due_at)} IST</p></div>
       ${taskStatus(editing)}${!editing.completed_at && editing.delivery_due_at < Date.now() ? tag('Delivery overdue', 'peach') : ''}
       ${actionButton('View editing', 'details', 'arrow-right', 'secondary', editing.id)}
@@ -764,7 +775,7 @@ function taskDetails(task) {
         ? actionButton('Request task change', 'task-change', 'calendar-days', 'secondary', task.id) : ''}
       ${manager() && task.work_state === 'review' && !task.footage_id ? actionButton('Approve completion', 'task-completion-approve', 'check', 'primary', task.id) +
         actionButton('Return task', 'task-completion-return', 'arrow-left', 'secondary', task.id) : ''}
-      ${manager() && !task.footage_id && (isShoot || (!task.completed_at && !task.daily_plan_id && task.work_state === 'ready')) ? actionButton('Edit schedule', 'edit-task', 'pencil', 'secondary', task.id) : ''}
+      ${manager() && !task.footage_id && (isShoot || (!task.completed_at && !task.daily_plan_id && task.work_state === 'ready')) ? actionButton(isShoot ? 'Edit shoot' : 'Edit schedule', 'edit-task', 'pencil', 'secondary', task.id) : ''}
       ${manager() && isShoot && task.completed_at ? actionButton('Allocate revenue', 'allocate-revenue', 'indian-rupee', 'secondary', task.id) : ''}
       ${manager() && isShoot && task.completed_at && !editing ? actionButton('Schedule editing', 'schedule-editing', 'calendar-plus', 'primary', task.id) : ''}
       ${manager() && isShoot && !task.completed_at && !task.is_open && task.shoot_status === 'booked'
@@ -837,8 +848,25 @@ function availableWorkPage() {
       : empty('You have not requested any work yet.')}</section></div>`;
 }
 
-function paidFor(taskId) {
-  return state.payments.filter((payment) => payment.task_id === taskId).reduce((sum, payment) => sum + payment.amount_paise, 0);
+const ledgerData = () => manager() ? state : state.financeLedger ?? { tasks: [], payments: [], expenses: [], projects: [] };
+function financeData() {
+  const data = ledgerData();
+  if (!financeCompany) return data;
+  const match = (row) => (row.company || 'review') === financeCompany;
+  const tasks = data.tasks.filter(match);
+  const ids = new Set(tasks.map((task) => task.id));
+  return { tasks, payments: data.payments.filter((entry) => ids.has(entry.task_id)),
+    expenses: data.expenses.filter(match), projects: data.projects.filter(match) };
+}
+
+function financeCompanyOptions(value, label = 'Company review needed', includeBoth = false) {
+  const list = includeBoth ? [...operatingCompanies, 'both'] : operatingCompanies;
+  return `<option value="">${label}</option>${list.filter((key) => manager() || belongsToCompany(actor()?.company, key) || key === value).map((key) =>
+    `<option value="${key}"${key === value ? ' selected' : ''}>${companyLabel(key)}</option>`).join('')}`;
+}
+
+function paidFor(taskId, data = state) {
+  return data.payments.filter((payment) => payment.task_id === taskId).reduce((sum, payment) => sum + payment.amount_paise, 0);
 }
 
 function financePeriod() {
@@ -847,32 +875,35 @@ function financePeriod() {
 }
 
 function financesPage() {
-  const report = financeReport(state, financeMonth, today(), day);
+  const data = financeData();
+  const report = financeReport(data, financeMonth, today(), day);
   const period = financePeriod();
   const rows = report.shoots.map(({ task, expected, received, pending, cancelled }) => {
     const date = task.payment_due_on;
-    return [`<strong>${e(task.title)}</strong><small>${e(task.client_name || 'No client')}</small>`,
+    return [`<strong>${e(task.title)}</strong><small>${e(task.client_name || 'No client')} · ${e(companyLabel(task.company))}</small>`,
       money(expected), money(received), money(pending), date ? e(date) : '—',
       cancelled ? tag('Cancelled', 'neutral') : `<div class="finance-actions">
         ${pending > 0 ? actionButton('Record payment', 'record-payment', 'plus', 'secondary', task.id) : tag('Settled', 'sage')}
-        ${actionButton(date ? 'Edit due date' : 'Set due date', 'payment-due', 'calendar-days', 'secondary', task.id)}
+        ${actionButton('Edit income', 'edit-shoot-income', 'pencil', 'secondary', task.id)}
+        ${manager() ? actionButton(date ? 'Edit due date' : 'Set due date', 'payment-due', 'calendar-days', 'secondary', task.id) : ''}
       </div>`];
   });
   const overdueRows = report.overdue.map(({ task, pending }) => [
-    `<strong>${e(task.title)}</strong><small>${e(task.client_name || 'No client')}</small>`, e(task.payment_due_on), money(pending),
+    `<strong>${e(task.title)}</strong><small>${e(task.client_name || 'No client')} · ${e(companyLabel(task.company))}</small>`, e(task.payment_due_on), money(pending),
     actionButton('Record payment', 'record-payment', 'plus', 'secondary', task.id),
   ]);
-  const taskTitles = new Map(state.tasks.map((task) => [task.id, task.title]));
+  const taskTitles = new Map(data.tasks.map((task) => [task.id, task.title]));
   const paymentRows = report.payments.map((entry) => [e(entry.paid_on),
-    e(taskTitles.get(entry.task_id)), money(entry.amount_paise), e(entry.category || 'Shoot payment'), e(entry.note || '—'),
-    actionButton('Edit payment', 'edit-payment', 'pencil', 'secondary', entry.id)]);
-  const expenseRows = report.expenses.map((entry) => [e(entry.spent_on), e(entry.name), e(entry.category), money(entry.amount_paise), e(entry.note || '—'),
-    `<div class="card-actions">${actionButton('Edit expense', 'edit-expense', 'pencil', 'secondary', entry.id)}
+    e(taskTitles.get(entry.task_id)), money(entry.amount_paise), e(entry.category || 'Shoot payment'), e([entry.transaction_ref, entry.invoice_ref, entry.method, entry.note].filter(Boolean).join(' · ') || '—'),
+    `<div class="card-actions">${ledgerActions('payment', entry)}</div>`]);
+  const expenseRows = report.expenses.map((entry) => [e(entry.spent_on), e(entry.name) + `<small>${e(companyLabel(entry.company))}</small>`, e(entry.category), money(entry.amount_paise), e([entry.vendor, entry.method, entry.note].filter(Boolean).join(' · ') || '—'),
+    `<div class="card-actions">${ledgerActions('expense', entry)}
       ${actionButton('Receipts', 'expense-files', 'paperclip', 'secondary', entry.id)}</div>`]);
   return `<div id="finance-print">${heading('Finances', 'Track shoot income, payments, and studio expenses in INR.', actionButton('Add expense', 'add-expense', 'plus'))}
     <section class="panel finance-toolbar" aria-label="Finance report filters">
       <div><h2>${period}</h2><p>Payments and expenses use the date they were recorded against. Shoot balances use the scheduled shoot date.</p></div>
-      <div class="finance-actions"><label>Report month<input type="month" id="finance-month" value="${e(financeMonth.length === 7 ? financeMonth : '')}" placeholder="YYYY-MM"></label>
+      <div class="finance-actions"><label>Company<select id="finance-company">${financeCompanyOptions(financeCompany, 'All companies')}
+        ${manager() ? `<option value="review"${financeCompany === 'review' ? ' selected' : ''}>Company review needed</option>` : ''}</select></label><label>Report month<input type="month" id="finance-month" value="${e(financeMonth.length === 7 ? financeMonth : '')}" placeholder="YYYY-MM"></label>
         <label>Report year<input type="number" inputmode="numeric" id="finance-year" min="1900" max="9999"
           value="${financeMonth.length === 4 ? e(financeMonth) : ''}" placeholder="YYYY"></label>
         ${financeMonth ? actionButton('All time', 'finance-clear', 'calendar-days', 'secondary') : ''}
@@ -889,7 +920,7 @@ function financesPage() {
         ${cashGrowthPanel()}
       </div>
     </div>
-    <div class="finance-breakdowns">${financeGroups(report, state.tasks, state.projects).map(([label, rows]) => `<section class="panel">
+    <div class="finance-breakdowns">${financeGroups(report, data.tasks, data.projects).map(([label, rows]) => `<section class="panel">
       <div class="panel-head"><h2>${label}</h2></div>
       ${rows.length ? table(label, ['Name', 'Total'], rows.map(([name, total]) => [e(name), money(total)])) : empty('No transactions in this period.')}
     </section>`).join('')}</div>
@@ -934,7 +965,8 @@ const compactRupees = new Intl.NumberFormat('en-IN', { notation: 'compact', styl
 const moneyTick = (paise) => compactRupees.format(paise / 100);
 
 function cashTrendPanel() {
-  const trend = monthlyCashTrend(state.payments, state.expenses, (financeMonth.length === 4 ? financeMonth + '-12' : financeMonth) || today().slice(0, 7));
+  const data = financeData();
+  const trend = monthlyCashTrend(data.payments, data.expenses, (financeMonth.length === 4 ? financeMonth + '-12' : financeMonth) || today().slice(0, 7));
   const label = new Intl.DateTimeFormat('en-IN', { month: 'short', year: 'numeric', timeZone: 'UTC' });
   const chart = comparisonChart({ title: 'Cash flow', description: 'Six months of recorded receipts and expenses in INR.',
     rows: trend.map(({ period, received, spent, net }) => ({
@@ -945,7 +977,7 @@ function cashTrendPanel() {
 }
 
 function cashGrowthPanel() {
-  const comparison = cashReceiptComparison(state.payments, financeMonth, today());
+  const comparison = cashReceiptComparison(financeData().payments, financeMonth, today());
   if (!comparison) return '';
   const { currentPeriod, previousPeriod, current, previous, ongoing, growth } = comparison;
   const format = (period) => period.length === 4 ? period : new Intl.DateTimeFormat('en-IN', {
@@ -966,8 +998,9 @@ function cashGrowthPanel() {
 }
 
 function exportFinances() {
-  const report = financeReport(state, financeMonth, today(), day);
-  const url = URL.createObjectURL(new Blob([financeCsv(report, financeMonth, state.tasks)], { type: 'text/csv;charset=utf-8' }));
+  const data = financeData();
+  const report = financeReport(data, financeMonth, today(), day);
+  const url = URL.createObjectURL(new Blob([financeCsv(report, financeMonth, data.tasks)], { type: 'text/csv;charset=utf-8' }));
   const link = document.createElement('a');
   link.href = url;
   link.download = `concept-photography-finances-${financeMonth || 'all-time'}.csv`;
@@ -1158,7 +1191,7 @@ function settingsPage() {
 
 const pages = {
   help: helpViews.page,
-  dashboard, 'daily-plans': operationsViews.plansPage, footage: footageViews.page, revenue: revenueViews.page, projects: projectViews.page, 'employee-insights': insightViews.page, reviews: reviewViews.page, settings: settingsPage, 'audit-history': auditViews.page, 'scoped-work': scopedViews.page, team: teamPage, schedule: schedulePage, 'shoot-calendar': () => hrViews.shootCalendar(),
+  dashboard, 'daily-plans': operationsViews.plansPage, footage: footageViews.page, revenue: revenueViews.page, projects: projectViews.page, 'employee-insights': insightViews.page, reviews: reviewViews.page, settings: settingsPage, 'audit-history': auditViews.page, 'scoped-work': scopedViews.page, team: teamPage, schedule: schedulePage, 'shoot-submissions': () => shootSubmissionViews.page(), 'shoot-calendar': () => hrViews.shootCalendar(),
   'task-board': () => hrViews.taskBoard(), 'work-log': () => hrViews.workLog(), leave: () => hrViews.leave(), payroll: () => hrViews.payroll(),
   announcements: () => hrViews.announcements(), clients: clientsPage, approvals: approvalsPage,
   work: availableWorkPage, finances: financesPage, attendance: () => hrViews.attendance(), notifications: notificationsPage,
@@ -1294,6 +1327,7 @@ function clearWorkspace(info) {
   checkedSite = '';
   locationCheck = '';
   financeMonth = '';
+  financeCompany = '';
   session = info;
   clockTarget = '';
   endedTrackingShift = undefined;
@@ -1465,13 +1499,24 @@ function keepFocusInside(event, container) {
   }
 }
 
+const dirtyEdit = () => dialog.querySelector('form[data-unsaved="true"]');
+function canCloseEdit() {
+  return !pending && (!dirtyEdit() || confirm('Discard your unsaved changes?'));
+}
+
 function clearHandover() {
   const secret = dialog.querySelector('#handover-password');
   if (secret) secret.value = '';
 }
 
 dialog.addEventListener('keydown', (event) => keepFocusInside(event, dialog));
-dialog.addEventListener('cancel', clearHandover);
+dialog.addEventListener('cancel', (event) => {
+  if (!canCloseEdit()) event.preventDefault();
+  else clearHandover();
+});
+window.addEventListener('beforeunload', (event) => {
+  if (dialog.open && dirtyEdit() && !pending) event.preventDefault();
+});
 dialog.addEventListener('close', () => {
   if (dialog.open) return;
   clearHandover();
@@ -1617,7 +1662,10 @@ async function syncSavedWork() {
 
 async function fileRequest(path, method = 'GET', file) {
   const options = { method, signal: AbortSignal.timeout(30_000) };
-  if (file) {
+  if (method === 'PATCH') {
+    options.headers = { 'Content-Type': 'application/json' };
+    options.body = JSON.stringify(file);
+  } else if (file) {
     options.headers = { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name) };
     options.body = file;
   }
@@ -1651,6 +1699,7 @@ async function filesDialog(kind, record) {
   const items = await fileRequest(fileQuery(kind, record));
   const task = kind === 'task' ? state.tasks.find((item) => item.id === record) : null;
   const canAdd = !task || (!task.completed_at && task.shoot_status === 'booked');
+  const reconciledExpense = kind === 'expense' && ledgerData().expenses.find((item) => item.id === record)?.locked_at;
   const active = kind === 'profile' ? employee(record)?.active_photo_id : null;
   const label = kind === 'profile' ? 'PNG or JPEG, up to 3 MB' : 'PNG, JPEG or PDF, up to 10 MB';
   openDialog(fileContextNames[kind], label, `
@@ -1662,7 +1711,9 @@ async function filesDialog(kind, record) {
         <div class="card-actions">
         ${kind === 'profile' && item.id !== active ? `<button class="btn secondary" type="button" data-action="activate-photo"
           data-id="${record}" data-file-id="${e(item.id)}">Use photo</button>` : ''}
-        ${item.id !== task?.completion_file_id && (kind !== 'task' || manager() || item.uploaded_by === actorId)
+        ${(kind !== 'task' || manager() || item.uploaded_by === actorId) ? `<button type="button" class="btn secondary"
+          data-action="rename-file" data-kind="${kind}" data-id="${record}" data-file-id="${e(item.id)}" data-name="${e(item.name)}" data-revision="${item.edit_revision}">Edit file name</button>` : ''}
+        ${!reconciledExpense && item.id !== task?.completion_file_id && (kind !== 'task' || manager() || item.uploaded_by === actorId)
           ? `<button type="button" class="btn secondary" data-action="remove-file" data-kind="${kind}" data-id="${record}" data-file-id="${e(item.id)}">Remove file</button>` : ''}
         </div></li>`).join('')}</ul>`
       : empty('No files uploaded.')}
@@ -1681,7 +1732,7 @@ function passwordForm() {
 
 function clientForm(client) {
   openDialog(client ? 'Edit client' : 'Add client', '', entryForm('clients', `
-    ${client ? `<input type="hidden" name="id" value="${client.id}">` : ''}
+    ${client ? `<input type="hidden" name="id" value="${client.id}"><input type="hidden" name="editRevision" value="${client.edit_revision}">` : ''}
     <label class="full">Client name<input name="name" required maxlength="100" value="${e(client?.name)}"></label>
     <label>Mobile number<input name="phone" type="tel" required maxlength="30" value="${e(client?.phone)}"></label>
     <label>Email address<input name="email" type="email" maxlength="254" value="${e(client?.email)}"></label>
@@ -1747,6 +1798,7 @@ function addSiteRow(group) {
 function locationForm() {
   const office = state.office;
   openDialog('Company location', 'Enter the office coordinates or a Google Maps link.', entryForm('office', `
+    ${office ? `<input type="hidden" name="editRevision" value="${office.edit_revision}">` : ''}
     <label class="full">Location name<input name="name" required maxlength="100" value="${e(office?.name || 'Concept Photography')}"></label>
     <label class="full">Address<input name="address" maxlength="350" value="${e(office?.address)}"></label>
     ${mapFields(office ?? {})}
@@ -1767,21 +1819,23 @@ function taskForm(task, type = 'all', sourceShoot = null) {
   const staff = employees.filter((person) => !person.is_admin);
   const selected = (isOpen ? null : task?.employee_id) ?? staff[0]?.id ?? actorId;
   const clientId = task?.client_id;
-  const title = task ? 'Edit schedule' : parentShootId ? 'Schedule editing' : isBoard ? (self ? 'Add task' : 'Assign task') : 'Schedule shoot';
+  const title = task ? isShoot ? 'Edit shoot' : 'Edit schedule' : parentShootId ? 'Schedule editing' : isBoard ? (self ? 'Add task' : 'Assign task') : 'Schedule shoot';
   const defaultTitle = sourceShoot ? `Editing · ${sourceShoot.title}`.slice(0, 100) : '';
   openDialog(title,
     parentShootId ? e(sourceShoot?.title ?? task.source_shoot_title) : completed ? 'Update the completed shoot’s details and scheduled times.' : self ? 'This task will appear on your board.' :
       'Direct assignments are marked as priority on the employee’s schedule.', entryForm('tasks', `
-    ${task ? `<input type="hidden" name="id" value="${task.id}"><input type="hidden" name="category" value="${e(category)}">` : ''}
+    ${task ? `<input type="hidden" name="id" value="${task.id}"><input type="hidden" name="editRevision" value="${task.edit_revision}"><input type="hidden" name="category" value="${e(category)}">` : ''}
     ${parentShootId ? `<input type="hidden" name="parentShootId" value="${parentShootId}">` : ''}
     <label class="full">${parentShootId ? 'Editing task name' : 'Shoot or task name'}<input name="title" required maxlength="100" value="${e(task?.title ?? defaultTitle)}"></label>
     ${!task ? parentShootId || type === 'shoot' ? `<input type="hidden" name="category" value="${category}">` :
       `<label>Work type<select name="category">${Object.keys(categories).filter((name) => !isBoard || name !== 'Photo shoot').map((name) => `<option>${name}</option>`).join('')}</select></label>` : ''}
+    ${manager() ? `<label>Company / Organisation<select name="company" data-assignment-company><option value="">Company review needed</option>
+      ${operatingCompanies.map((key) => `<option value="${key}"${key === (task?.company ?? sourceShoot?.company) ? ' selected' : ''}>${companyLabel(key)}</option>`).join('')}</select></label>` : ''}
     ${self ? '' : completed ? `<input type="hidden" name="employeeId" value="${task.employee_id}">` :
       `${parentShootId ? '' : `<label>Assignment<select name="assignment"><option value="assigned">Assign directly</option><option value="open" ${isOpen ? 'selected' : ''}>Open for employee requests</option></select></label>`}
     <label class="full assignee" ${isOpen ? 'hidden' : ''}>${parentShootId ? 'Editor' : 'Assigned employee or shoot lead'}<select name="employeeId" required ${isOpen ? 'disabled' : ''}>
-      ${sourceShoot ? '<option value="">Choose an editor</option>' : ''}
-      ${[...staff, ...employees.filter((person) => person.is_admin)].map((person) => `<option value="${person.id}" ${!sourceShoot && person.id === selected ? 'selected' : ''}>${e(person.name)}</option>`).join('')}</select></label>`}
+      <option value="">${sourceShoot ? 'Choose an editor' : 'Choose an employee'}</option>
+      ${[...staff, ...employees.filter((person) => person.is_admin)].map((person) => `<option value="${person.id}" data-membership="${e(person.is_admin ? 'both' : person.company)}" ${!sourceShoot && person.id === selected ? 'selected' : ''}>${e(person.name)} · ${e(person.role)}</option>`).join('')}</select></label>`}
     <fieldset class="full shoot-time-fields" ${isShoot || parentShootId ? '' : 'hidden disabled'}><legend>${parentShootId ? 'Editing time' : 'Shoot time'}</legend>
       <div class="form-grid">
         <label>From (IST)<input name="shootFrom" type="datetime-local" required value="${task ? studioDateTimeInput(task.start_at) : ''}"></label>
@@ -1802,6 +1856,10 @@ function taskForm(task, type = 'all', sourceShoot = null) {
       </fieldset>
       <label>Duration in minutes<input name="estimate" type="number" required min="1" max="1440" value="${task?.estimate ?? 60}"></label>
     </fieldset>
+    ${parentShootId && manager() ? `<fieldset class="full crew-fields"><legend>Additional editors</legend><div class="hr-crew-options">
+      ${employees.map((person) => `<label><input type="checkbox" name="crew" data-membership="${e(person.is_admin ? 'both' : person.company)}"
+        value="${person.id}"${task?.crew?.some((member) => member.employee_id === person.id && member.employee_id !== task.employee_id) ? ' checked' : ''}>
+        ${e(person.name)} · ${e(person.role)}</label>`).join('')}</div></fieldset>` : ''}
     ${parentShootId ? `<label>Delivery deadline (IST)<input name="deliveryDue" type="datetime-local" required value="${task?.delivery_due_at ? studioDateTimeInput(task.delivery_due_at) : ''}"></label>` : ''}
     <label>Location name<input name="location" required maxlength="100" value="${e(task?.location ?? (sourceShoot ? state.office?.name : ''))}"></label>
     <fieldset class="full shoot-fields" ${isShoot ? '' : 'hidden disabled'}><legend>Shoot and client details</legend>
@@ -1814,9 +1872,9 @@ function taskForm(task, type = 'all', sourceShoot = null) {
           `<option value="${item}" ${item === task?.shoot_status ? 'selected' : ''}>${item[0].toUpperCase() + item.slice(1)}${item === 'postponed' ? ' · date to be confirmed' : ''}</option>`).join('')}</select></label>`}
         ${!self && !completed && employees.length > 1 ? `<fieldset class="full crew-fields" ${isOpen ? 'hidden disabled' : ''}><legend>Additional shoot crew</legend>
           <div class="hr-crew-options">${employees.filter((person) => person.id !== selected).map((person) =>
-            `<label><input type="checkbox" name="crew" value="${person.id}"
+            `<label><input type="checkbox" name="crew" data-membership="${e(person.is_admin ? 'both' : person.company)}" value="${person.id}"
               ${task?.crew?.some((member) => member.employee_id === person.id) ? 'checked' : ''}>${e(person.name)}</label>`).join('')}
-            <label hidden><input type="checkbox" name="crew" value="${selected}" disabled>${e(employee(selected)?.name)}</label>
+            <label hidden><input type="checkbox" name="crew" data-membership="${e(employee(selected)?.is_admin ? 'both' : employee(selected)?.company)}" value="${selected}" disabled>${e(employee(selected)?.name)}</label>
           </div></fieldset>` : ''}
         <label class="full">Client<select name="clientId"><option value="">Enter owner details</option>
           ${state.clients.map((client) => `<option value="${client.id}" ${client.id === clientId ? 'selected' : ''}>${e(client.name)} · ${e(client.phone)}</option>`).join('')}</select></label>
@@ -1830,13 +1888,22 @@ function taskForm(task, type = 'all', sourceShoot = null) {
         </fieldset>
         ${mapFields({ maps_url: task?.maps_url, latitude: task?.site_latitude, longitude: task?.site_longitude })}
         ${additionalSiteControls(task)}
+        <label>Shoot type<input name="shootType" maxlength="100" value="${e(task?.shoot_type)}"></label>
+        <label>Priority<select name="priority"><option value="high"${task?.priority !== 0 ? ' selected' : ''}>High</option><option value="normal"${task?.priority === 0 ? ' selected' : ''}>Normal</option></select></label>
+        ${[['description','Description','description'],['requirements','Special requirements','requirements'],['deliverables','Deliverables','deliverables'],['shootNotes','Notes','shoot_notes']]
+          .map(([key, label, column]) => `<label class="full">${label}<textarea name="${key}" maxlength="1600" rows="2">${e(task?.[column])}</textarea></label>`).join('')}
         <label class="full">Expected shoot income (₹)<input name="income" type="number" required min="0" max="999999999.99" step="0.01" value="${task ? task.income_paise / 100 : ''}"></label>
+        ${task && state.payments.some((entry) => entry.task_id === task.id && entry.locked_at) ? correctionField(false) : ''}
         <label class="full">Payment due date (optional)<input name="paymentDueOn" type="date" value="${e(task?.payment_due_on)}"></label>
       </div>
     </fieldset>
     ${manager() ? '<section class="full schedule-conflicts" data-conflicts tabindex="-1" aria-label="Scheduling conflicts" hidden></section>' : ''}
-  `, 'Save schedule'));
+  `, task ? 'Save changes' : 'Save schedule'));
+  filterAssignmentCompany(dialog.querySelector('form'));
 }
+
+const shootSubmissionViews = createShootSubmissionViews({ e, heading, action: actionButton, openDialog, entryForm,
+  mapFields, dateTime: studioDateTimeInput, request, state: () => state, actor });
 
 function showScheduleConflicts(form, conflicts) {
   const notice = form.querySelector('[data-conflicts]');
@@ -1862,35 +1929,86 @@ function requestForm(task) {
   `, 'Send request'));
 }
 
+function ledgerActions(kind, row) {
+  const edit = !row.locked_at || manager() ? actionButton(row.locked_at ? `Correct ${kind}` : `Edit ${kind}`, 'edit-' + kind, 'pencil', 'secondary', row.id) : '';
+  const label = row.locked_at ? tag('Reconciled', 'sage') : manager() ?
+    `<button class="btn secondary" type="button" data-action="reconcile-ledger" data-id="${row.id}" data-kind="${kind}">Reconcile</button>` : '';
+  return edit + label;
+}
+
+function ledgerVersion(row) {
+  return row ? `<input type="hidden" name="id" value="${row.id}"><input type="hidden" name="editRevision" value="${row.edit_revision}">` : '';
+}
+
+function correctionField(required) {
+  return `<label class="full">${required ? 'Correction reason' : 'Correction reason (if reconciled)'}<textarea name="correctionReason" maxlength="350" rows="2"${required ? ' required' : ''}></textarea></label>`;
+}
+
 function paymentForm(task, payment) {
-  const available = task.income_paise - paidFor(task.id) + (payment?.amount_paise ?? 0);
-  openDialog(payment ? 'Edit payment' : 'Record payment', `${e(task.title)} · ${money(available)} available to record`, entryForm('payments', `
-    <input type="hidden" name="taskId" value="${task.id}">
-    ${payment ? `<input type="hidden" name="id" value="${payment.id}">` : ''}
-    <label>Amount received (₹)<input name="amount" type="number" min="0.01" max="${available / 100}" step="0.01" value="${payment ? payment.amount_paise / 100 : ''}" required></label>
+  if (!task) return;
+  const data = ledgerData();
+  const available = (shoot) => shoot.income_paise - paidFor(shoot.id, data) + (shoot.id === payment?.task_id ? payment.amount_paise : 0);
+  const taskPicker = payment ? `<label class="full">Shoot, client and company<select name="taskId" required>
+    ${data.tasks.filter((shoot) => shoot.category === 'Photo shoot' && (shoot.shoot_status !== 'cancelled' || shoot.id === task.id))
+      .map((shoot) => `<option value="${shoot.id}" data-available="${available(shoot) / 100}"${shoot.id === task.id ? ' selected' : ''}>${e(shoot.title)} · ${e(shoot.client_name)} · ${e(companyLabel(shoot.company))}</option>`).join('')}
+    </select></label>` : `<input type="hidden" name="taskId" value="${task.id}">`;
+  openDialog(payment ? payment.locked_at ? 'Correct reconciled payment' : 'Edit payment' : 'Record payment', e(task.title), entryForm('payments', `
+    ${taskPicker}${ledgerVersion(payment)}
+    <label>Amount received (₹)<input name="amount" type="number" min="0.01" max="${available(task) / 100}" step="0.01" value="${payment ? payment.amount_paise / 100 : ''}" required></label>
     <label>Date received<input name="date" type="date" max="${today()}" value="${payment?.paid_on || today()}" required></label>
-    <label class="full">Payment category<input name="category" maxlength="100" value="${e(payment?.category || 'Shoot payment')}"></label>
-    <label class="full">Reference or note (optional)<input name="note" maxlength="300" value="${e(payment?.note)}"></label>
-  `, payment ? 'Save payment' : 'Record payment'));
+    <label>Payment category<input name="category" list="payment-categories" maxlength="100" value="${e(payment?.category || 'Shoot payment')}"><datalist id="payment-categories"><option>Advance</option><option>Balance</option><option>Shoot payment</option></datalist></label>
+    <label>Payment method<input name="method" maxlength="140" value="${e(payment?.method)}" placeholder="UPI, bank transfer, cash"></label>
+    <label>Transaction reference<input name="transactionRef" maxlength="140" value="${e(payment?.transaction_ref)}"></label>
+    <label>Invoice or receipt reference<input name="invoiceRef" maxlength="140" value="${e(payment?.invoice_ref)}"></label>
+    <label class="full">Notes<textarea name="note" maxlength="300" rows="2">${e(payment?.note)}</textarea></label>
+    ${payment?.locked_at ? correctionField(true) : ''}
+  `, payment ? 'Save changes' : 'Record payment'));
 }
 
 function paymentDueForm(task) {
+  if (!task) return;
   openDialog('Payment due date', e(task.title), entryForm('payment-due', `
-    <input type="hidden" name="taskId" value="${task.id}">
+    <input type="hidden" name="taskId" value="${task.id}"><input type="hidden" name="editRevision" value="${task.edit_revision}">
     <label class="full">Due date<input name="paymentDueOn" type="date" value="${e(task.payment_due_on)}"></label>
     <p class="full field-note">Clear the date to remove it from overdue tracking.</p>
-  `, 'Save due date'));
+  `, 'Save changes'));
+}
+
+function shootIncomeForm(task) {
+  if (!task) return;
+  const ledger = ledgerData();
+  const locked = ledger.payments.some((entry) => entry.task_id === task.id && entry.locked_at);
+  openDialog('Edit shoot income', e(task.title) + ' · ' + e(companyLabel(task.company)), entryForm('ledger/shoot-value', `
+    <input type="hidden" name="taskId" value="${task.id}"><input type="hidden" name="editRevision" value="${task.edit_revision}">
+    <label class="full">Expected income (₹)<input name="amount" type="number" required min="${paidFor(task.id, ledger) / 100}" max="999999999.99" step="0.01" value="${task.income_paise / 100}"></label>
+    ${locked ? correctionField(true) : ''}`, 'Save changes'));
 }
 
 function expenseForm(expense) {
-  openDialog(expense ? 'Edit expense' : 'Add expense', '', entryForm('expenses', `
-    ${expense ? `<input type="hidden" name="id" value="${expense.id}">` : ''}
+  const data = ledgerData();
+  openDialog(expense ? expense.locked_at ? 'Correct reconciled expense' : 'Edit expense' : 'Add expense', '', entryForm('expenses', `
+    ${ledgerVersion(expense)}
     <label class="full">Expense name<input name="name" maxlength="100" value="${e(expense?.name)}" required></label>
     <label>Category<input name="category" maxlength="100" required placeholder="Equipment, travel, or supplies" value="${e(expense?.category)}"></label>
     <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" value="${expense ? expense.amount_paise / 100 : ''}" required></label>
     <label>Date spent<input name="date" type="date" max="${today()}" value="${expense?.spent_on || today()}" required></label>
-    <label class="full">Notes (optional)<textarea name="note" maxlength="300" rows="2">${e(expense?.note)}</textarea></label>
-  `, 'Save expense'));
+    <label class="full">Company / Organisation<select name="company"${manager() ? '' : ' required'}>${financeCompanyOptions(expense?.company)}</select></label>
+    <label>Payment method<input name="method" maxlength="140" value="${e(expense?.method)}"></label>
+    <label>Vendor or recipient<input name="vendor" maxlength="140" value="${e(expense?.vendor)}"></label>
+    <label>Project<select name="projectId"><option value="">No project</option>${data.projects.map((project) =>
+      `<option value="${project.id}"${project.id === expense?.project_id ? ' selected' : ''}>${e(project.name)}</option>`).join('')}</select></label>
+    <label>Shoot<select name="shootId"><option value="">No shoot</option>${data.tasks.filter((task) => task.category === 'Photo shoot').map((task) =>
+      `<option value="${task.id}"${task.id === expense?.shoot_id ? ' selected' : ''}>${e(task.title)}</option>`).join('')}</select></label>
+    <label class="full">Description<textarea name="description" maxlength="1200" rows="2">${e(expense?.description)}</textarea></label>
+    <label class="full">Notes<textarea name="note" maxlength="300" rows="2">${e(expense?.note)}</textarea></label>
+    ${expense?.locked_at ? correctionField(true) : ''}
+  `, expense ? 'Save changes' : 'Save expense'));
+}
+
+function reconcileForm(kind, row) {
+  if (!row) return;
+  openDialog(`Reconcile ${kind}`, 'Future changes require an administrator and an audit reason.', entryForm('ledger/reconcile', `
+    <input type="hidden" name="kind" value="${e(kind)}">${ledgerVersion(row)}`, 'Reconcile entry'));
 }
 
 const locationOptions = { enableHighAccuracy: true, maximumAge: 0, timeout: 15000 };
@@ -2170,7 +2288,7 @@ const savedMessages = {
   'work-requests': 'Request sent.', 'hr/requests': 'Request sent.', 'hr/settings': 'Settings saved.',
   'hr/holidays': 'Holiday saved.', 'hr/payslips': 'Payslip saved.', 'hr/announcements': 'Announcement saved.',
   'hr/work-logs': 'Work logged.', 'task-action': 'Task blocked.', payments: 'Payment recorded.', expenses: 'Expense saved.',
-  'payment-due': 'Payment due date saved.', 'request-decisions': 'Request approved.',
+  'payment-due': 'Payment due date saved.', 'ledger/shoot-value': 'Shoot income updated.', 'ledger/reconcile': 'Ledger entry reconciled.', 'request-decisions': 'Request approved.',
   'profile/notes': 'Notes saved.', 'employees/access': 'Account access updated.',
   'employees/revoke-sessions': 'Sessions revoked.', 'profile/identity': 'Administrator profile saved.',
   'company/setup': 'Company settings saved.',
@@ -2378,6 +2496,12 @@ document.addEventListener('click', (event) => {
         await filesDialog('profile', id);
       });
       break;
+    case 'rename-file':
+      openDialog('Edit file name', fileContextNames[button.dataset.kind], entryForm('local-file-rename', `
+        <input type="hidden" name="fileId" value="${e(button.dataset.fileId)}"><input type="hidden" name="record" value="${id}">
+        <input type="hidden" name="kind" value="${e(button.dataset.kind)}"><input type="hidden" name="editRevision" value="${e(button.dataset.revision)}">
+        <label class="full">File name<input name="name" maxlength="100" required value="${e(button.dataset.name)}"></label>`, 'Save changes'));
+      break;
     case 'remove-file':
       mutate(button, async () => {
         await fileRequest('/' + encodeURIComponent(button.dataset.fileId), 'DELETE');
@@ -2437,7 +2561,7 @@ document.addEventListener('click', (event) => {
         clearWorkspace({ actor: null });
       });
       break;
-    case 'close': clearHandover(); dialog.close(); break;
+    case 'close': if (canCloseEdit()) { clearHandover(); dialog.close(); } break;
     case 'details': taskDialog(task()); break;
     case 'new-employee': accountViews.edit(); break;
     case 'employee-profile': accountViews.profile(employee(id)); break;
@@ -2597,10 +2721,17 @@ document.addEventListener('click', (event) => {
         showToast('Calendar link disabled.');
       });
       break;
-    case 'edit-task': taskForm(task()); break;
+    case 'shoot-submission-add': mutate(button, () => shootSubmissionViews.edit()); break;
+    case 'shoot-submission-edit': mutate(button, () => shootSubmissionViews.edit(state.shootSubmissions.find((item) => item.id === id))); break;
+    case 'shoot-submission-view': shootSubmissionViews.view(state.shootSubmissions.find((item) => item.id === id)); break;
+    case 'shoot-submission-revise': mutate(button, () => shootSubmissionViews.edit(state.shootSubmissions.find((item) => item.id === id), true)); break;
+    case 'shoot-submission-review': shootSubmissionViews.decide(state.shootSubmissions.find((item) => item.id === id)); break;
+    case 'edit-task': if (task()) taskForm(task()); break;
     case 'office-location': locationForm(); break;
     case 'request-work': requestForm(state.openWork.find((item) => item.id === id)); break;
-    case 'record-payment': paymentForm(task()); break;
+    case 'record-payment': paymentForm(ledgerData().tasks.find((item) => item.id === id)); break;
+    case 'edit-shoot-income': shootIncomeForm(ledgerData().tasks.find((item) => item.id === id)); break;
+    case 'reconcile-ledger': reconcileForm(button.dataset.kind, ledgerData()[button.dataset.kind === 'payment' ? 'payments' : 'expenses'].find((item) => item.id === id)); break;
     case 'payment-due': paymentDueForm(task()); break;
     case 'print-revenue': if (manager()) revenueViews.print(); break;
     case 'print-finance': printReport({
@@ -2616,13 +2747,14 @@ document.addEventListener('click', (event) => {
       break;
     case 'export-finance': exportFinances(); break;
     case 'edit-payment': {
-      const payment = state.payments.find((item) => item.id === id);
-      const shoot = state.tasks.find((item) => item.id === payment?.task_id);
+      const data = ledgerData();
+      const payment = data.payments.find((item) => item.id === id);
+      const shoot = data.tasks.find((item) => item.id === payment?.task_id);
       if (shoot) paymentForm(shoot, payment);
       break;
     }
     case 'add-expense': expenseForm(); break;
-    case 'edit-expense': expenseForm(state.expenses.find((item) => item.id === id)); break;
+    case 'edit-expense': expenseForm(ledgerData().expenses.find((item) => item.id === id)); break;
     case 'approve-request':
       mutate(button, async () => {
         try {
@@ -2755,6 +2887,12 @@ document.addEventListener('change', (event) => {
     document.querySelector('#finance-year')?.focus();
     return;
   }
+  if (input.id === 'finance-company') {
+    financeCompany = input.value;
+    render();
+    document.querySelector('#finance-company')?.focus();
+    return;
+  }
   if (input.id === 'finance-month') {
     if (input.value && !/^\d{4}-(0[1-9]|1[0-2])$/.test(input.value)) {
       showToast('Enter a report month in YYYY-MM format.');
@@ -2864,13 +3002,28 @@ document.addEventListener('change', (event) => {
     }
     if (form.querySelector('.crew-fields')) toggleFields(form.querySelector('.crew-fields'), direct);
   }
-  if (input.name === 'employeeId') {
-    form.querySelectorAll('input[name="crew"]').forEach((option) => {
-      option.disabled = option.value === input.value;
-      option.closest('label').hidden = option.disabled;
-      if (option.disabled) option.checked = false;
-    });
+  if (input.name === 'taskId' && form.dataset.form === 'payments') form.elements.amount.max = input.selectedOptions[0].dataset.available;
+  if (input.name === 'employeeId' || input.matches('[data-assignment-company]')) filterAssignmentCompany(form);
+});
+
+function filterAssignmentCompany(form) {
+  const company = form.querySelector('[data-assignment-company]')?.value;
+  const lead = form.elements.employeeId;
+  for (const option of lead?.options ?? []) {
+    if (!option.hasAttribute('data-membership')) continue;
+    option.hidden = option.disabled = Boolean(company && !belongsToCompany(option.dataset.membership, company));
   }
+  if (lead?.selectedOptions?.[0]?.disabled) lead.value = '';
+  for (const member of form.querySelectorAll('input[name="crew"]')) {
+    member.disabled = member.value === lead?.value || Boolean(company && !belongsToCompany(member.dataset.membership, company));
+    member.closest('label').hidden = member.disabled;
+    if (member.disabled) member.checked = false;
+  }
+}
+
+for (const type of ['input', 'change']) dialog.addEventListener(type, (event) => {
+  const form = event.target.form;
+  if (form && (form.elements.editRevision || form.elements.priorPermissions || form.elements.version)) form.dataset.unsaved = 'true';
 });
 
 document.addEventListener('input', (event) => {
@@ -2937,6 +3090,11 @@ document.addEventListener('submit', (event) => {
     }));
   }
   if (kind === 'operations/task-change' && data.kind === 'reschedule') data.start = `${data.proposedDateTime}:00+05:30`;
+  if (['shoot-submissions', 'shoot-submissions/revise'].includes(kind)) {
+    data.startAt = `${data.shootFrom}:00+05:30`;
+    data.endAt = `${data.shootTo}:00+05:30`;
+    data.crew = fields.getAll('crew');
+  }
   if (kind === 'tasks') {
     if (Object.hasOwn(data, 'taskProjectId')) {
       data.projectId = data.taskProjectId;
@@ -2971,13 +3129,22 @@ document.addEventListener('submit', (event) => {
   }
   const authLabel = form.querySelector('.auth-submit span');
   const originalLabel = authLabel?.textContent;
-  mutate(event.submitter, async () => {
+  const submit = event.submitter ?? form.querySelector('button[type=submit]');
+  const originalSubmit = submit?.textContent;
+  mutate(submit, async () => {
+    if (!authLabel && submit && form.elements.editRevision) submit.textContent = 'Saving…';
     if (authLabel) {
       sessionVersion++;
       form.setAttribute('aria-busy', 'true');
       authLabel.textContent = 'Signing in…';
     }
     try {
+      if (kind === 'local-file-rename') {
+        await fileRequest('/' + data.fileId, 'PATCH', { name: data.name, editRevision: data.editRevision });
+        await filesDialog(data.kind, Number(data.record));
+        showToast('File name saved.');
+        return;
+      }
       if (kind === 'local-file') {
         await fileRequest(fileQuery(data.kind, data.record), 'POST', data.attachment);
         await filesDialog(data.kind, Number(data.record));
@@ -3063,7 +3230,8 @@ document.addEventListener('submit', (event) => {
       if (ownsDialog && kind === 'tasks' && !data.delegated && !data.parentShootId && !['schedule', 'shoot-calendar', 'task-board'].includes(page)) {
         location.hash = data.category === 'Photo shoot' ? '#shoot-calendar' : '#task-board';
       }
-      showToast(data.action === 'submit-completion' ? 'Work submitted for review.' : savedMessages[kind]);
+      showToast(result?.warning || (kind === 'shoot-submissions' ? 'Shoot submitted for review.' :
+        kind === 'shoot-submissions/revise' ? 'Proposal updated.' : kind === 'shoot-submissions/review' ? 'Shoot decision saved.' : data.action === 'submit-completion' ? 'Work submitted for review.' : savedMessages[kind]));
       await refreshAfterSave();
       if (page === 'reviews') await reviewViews.load();
       if (page === 'scoped-work') await scopedViews.load();
@@ -3085,6 +3253,7 @@ document.addEventListener('submit', (event) => {
         errorNote.hidden = false;
       }
     } finally {
+      if (!authLabel && submit && form.elements.editRevision) submit.textContent = originalSubmit;
       if (authLabel) {
         authLabel.textContent = originalLabel;
         form.removeAttribute('aria-busy');

@@ -16,6 +16,7 @@ import { installLocalFilesSchema } from './lib/local-files-schema.js';
 import { installGeofenceSchema } from './lib/geofence-schema.js';
 import { installInsightsSchema } from './lib/insights-schema.js';
 import { installHoursSchema } from './lib/hours-schema.js';
+import { installWorkspaceManagement, workspaceSchemaVersion } from './lib/workspace-management-schema.js';
 
 export function openStore(db) {
   db.exec(`
@@ -361,5 +362,6 @@ export function openStore(db) {
   if (db.prepare('PRAGMA user_version').get().user_version < 27) installRetentionPolicies(db);
   if (db.prepare('PRAGMA user_version').get().user_version < 28) installInsightsSchema(db);
   if (db.prepare('PRAGMA user_version').get().user_version < accountSchemaVersion) installAccountSchema(db);
+  if (db.prepare('PRAGMA user_version').get().user_version < workspaceSchemaVersion) installWorkspaceManagement(db);
   return db;
 }

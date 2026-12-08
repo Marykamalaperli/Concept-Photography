@@ -1,3 +1,4 @@
+import { removeWorkspaceManagement } from '../scripts/migration/workspace-29-schema.js';
 import { installInsightsSchema } from '../lib/insights-schema.js';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
@@ -196,6 +197,7 @@ test('schema upgrade removes private text from previously generated shift-review
   const f = await fixture(t, { disk: true });
   await f.db.run(`INSERT INTO operation_notices(employee_id,event_key,title,message,created_at)
     VALUES(2,'shift-reviewed:1:1','Shift review updated',?,?)`, recordingDay + ' · ' + secret, Date.now());
+  removeWorkspaceManagement(f.raw);
   for (const name of ['management_notes','monthly_employee_reports','weekly_employee_reports','weekly_report_batches','insight_schedule']) {
     await f.db.run('DROP TABLE ' + name);
   }
@@ -203,5 +205,5 @@ test('schema upgrade removes private text from previously generated shift-review
   await f.db.run('PRAGMA user_version = 29');
   f.restart();
   assert.doesNotMatch(JSON.stringify(await f.staff('state')), /Confidential synthetic evaluation/);
-  assert.equal((await f.db.get('PRAGMA user_version')).user_version, 29);
+  assert.equal((await f.db.get('PRAGMA user_version')).user_version, 30);
 });

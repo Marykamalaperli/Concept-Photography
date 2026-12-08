@@ -87,6 +87,14 @@ test('private uploads enforce scope, protect completion evidence and restore ori
   assert.equal(download.headers.get('cache-control'), 'private, no-store');
   assert.match(download.headers.get('content-disposition'), /^attachment;.*Test%20evidence\.png/);
   assert.deepEqual(Buffer.from(await download.arrayBuffer()), fileBytes);
+  const rename = (cookie, editRevision = 0) => api(path, { method: 'PATCH', headers: { cookie, 'content-type': 'application/json' },
+    body: JSON.stringify({ name: 'Verified evidence', editRevision }) });
+  assert.equal((await rename(stranger)).status, 404);
+  assert.equal((await rename(staff)).status, 200);
+  assert.equal((await rename(staff)).status, 409);
+  const renamedDownload = await api(path, { headers: { cookie: manager } });
+  assert.match(renamedDownload.headers.get('content-disposition'), /Verified%20evidence\.png/);
+  assert.deepEqual(Buffer.from(await renamedDownload.arrayBuffer()), fileBytes);
   assert.equal((await json('task-action', staff, { taskId: 1, action: 'acknowledge' })).status, 200);
   assert.equal((await json('task-action', staff, { taskId: 1, action: 'start' })).status, 200);
   assert.equal((await json('task-action', staff, { taskId: 1, action: 'submit-completion', report: 'Review attached proof', fileId: file.id })).status, 200);
@@ -104,7 +112,9 @@ test('private uploads enforce scope, protect completion evidence and restore ori
   for (const action of ['acknowledge', 'start', 'submit-completion']) {
     assert.equal((await json('task-action', staff, { taskId: reviewTask.id, action, report: 'Private project evidence', fileId: reviewFile.id })).status, 200);
   }
-  assert.equal((await json('roles/assign', manager, { employeeId: 3, role: 'Studio Assistant' })).status, 200);
+  const directoryResponse = await api('state', { headers: { cookie: manager } });
+  const otherEmployee = (await directoryResponse.json()).employees.find((person) => person.id === 3);
+  assert.equal((await json('roles/assign', manager, { employeeId: 3, role: 'Studio Assistant', editRevision: otherEmployee.edit_revision })).status, 200);
   assert.equal((await api('files/' + reviewFile.id, { headers: { cookie: stranger } })).status, 401);
   stranger = await signIn('unassigned');
   assert.equal((await json('roles', manager, { role: 'Studio Assistant', permissions: ['review-tasks'] })).status, 200);
@@ -143,7 +153,8 @@ test('private uploads enforce scope, protect completion evidence and restore ori
   assert.equal(image.headers.get('cache-control'), 'private, no-store');
   assert.deepEqual(Buffer.from(await image.arrayBuffer()), fileBytes);
   assert.equal((await api(avatarPath, { headers: { cookie: stranger } })).status, 404);
-  assert.equal((await json('roles/assign', manager, { employeeId: 3, role: 'Studio Assistant' })).status, 200);
+  const latest = (await (await api('state', { headers: { cookie: manager } })).json()).employees.find((person) => person.id === 3);
+  assert.equal((await json('roles/assign', manager, { employeeId: 3, role: 'Studio Assistant', editRevision: latest.edit_revision })).status, 200);
   assert.equal((await json('roles', manager, { role: 'Studio Assistant', permissions: ['manage-attachments','manage-resources'] })).status, 200);
   assert.equal((await json('scopes', manager, { kind: 'project', employeeId: 3, recordId: project.id, enabled: true })).status, 200);
   const scoped = await upload('project', stranger, fileBytes, {}, project.id);

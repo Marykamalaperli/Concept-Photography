@@ -1,3 +1,5 @@
+import { companyLabel } from './companies.js';
+
 export function financeReport(state, month, today, studioDay) {
   const inPeriod = (date) => !month || date.slice(0, month.length) === month;
   const paid = new Map();
@@ -83,6 +85,9 @@ export function financeGroups(report, tasks, projects) {
     return [...totals].sort((first, second) => second[1] - first[1]);
   }
   return [
+    ['Receipts by company', group(report.payments, (row) => companyLabel(byId.get(row.task_id)?.company))],
+    ['Expenses by company', group(report.expenses, (row) => companyLabel(row.company))],
+    ['Expenses by project', group(report.expenses, (row) => projectNames.get(row.project_id || byId.get(row.shoot_id)?.project_id) || 'No project')],
     ['Receipts by client', group(report.payments, (row) => byId.get(row.task_id)?.client_name || 'No client')],
     ['Receipts by project', group(report.payments, (row) => projectNames.get(byId.get(row.task_id)?.project_id) || 'No project')],
     ['Receipts by category', group(report.payments, (row) => row.category || 'Shoot payment')],
