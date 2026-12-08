@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { studioDay } from '../lib/hr-policy.js';
 import { hashPassword } from '../lib/accounts.js';
 import { attachmentPath, createLocalFiles, fileStoragePath } from '../lib/local-files.js';
 import { createBackup, restoreBackup } from '../scripts/database-backup.js';
@@ -164,11 +165,28 @@ test('private uploads enforce scope, protect completion evidence and restore ori
   assert.equal((await api('files/' + scopedFile.id, { headers: { cookie: stranger } })).status, 200);
   assert.equal((await json('scopes', manager, { kind: 'project', employeeId: 3, recordId: project.id, enabled: false })).status, 200);
   assert.equal((await api('files/' + scopedFile.id, { headers: { cookie: stranger } })).status, 404);
+  const date = studioDay(Date.now());
+  const cashResponse = await json('studio/finance',manager,{company:'concept',kind:'income',name:'Supporting evidence fixture',
+    category:'Other',amount:'220.50',dateOn:date});
+  assert.equal(cashResponse.status,200);
+  const cash = await cashResponse.json();
+  assert.equal((await upload('cash-evidence',staff,fileBytes,{},cash.id)).status,404);
+  const receiptEvidence = await upload('cash-evidence',manager,fileBytes,{},cash.id);
+  assert.equal(receiptEvidence.status,201);
+  const receipt = await receiptEvidence.json();
+  assert.equal((await api('files/' + receipt.id,{headers:{cookie:staff}})).status,404);
+  assert.equal((await api('files?kind=expense&record=-'+cash.id,{headers:{cookie:manager}})).status,404);
+  assert.equal((await api('files?kind=cash-evidence&record='+cash.id,{headers:{cookie:manager}})).status,200);
+  assert.equal((await json('studio/finance',manager,{id:cash.id,company:'concept',action:'reconcile',
+    reason:'Checked against the synthetic statement',editRevision:0})).status,200);
+  assert.equal((await upload('cash-evidence',manager,fileBytes,{},cash.id)).status,409);
+  assert.equal((await api('files/'+receipt.id,{method:'DELETE',headers:{cookie:manager}})).status,409);
   const backup = await createBackup(source, join(folder, 'backups'), 30, directory);
   const restored = join(folder, 'restored.sqlite');
   await restoreBackup(backup, restored);
   assert.deepEqual(await readFile(attachmentPath(fileStoragePath(restored), file.id)), fileBytes);
   assert.deepEqual(await readFile(attachmentPath(fileStoragePath(restored), avatar.id)), fileBytes);
+  assert.deepEqual(await readFile(attachmentPath(fileStoragePath(restored), receipt.id)), fileBytes);
   const restoredDb = new DatabaseSync(restored, { readOnly: true });
   try {
     assert.equal(restoredDb.prepare('SELECT active_photo_id FROM employees WHERE id = 2').get().active_photo_id, avatar.id);

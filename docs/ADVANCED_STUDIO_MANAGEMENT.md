@@ -47,7 +47,7 @@ Use the licensed local NOHEMI archive for the workspace. `DOCUMENT_FONT_FILE` ca
 
 - Confirm the Shift C policy, tax bases and company-specific billing identities before operating the features. The artwork and billing profiles are private installation data.
 - Custom shift templates currently use same-day office hours. Existing shoot scheduling supports cross-midnight bookings separately.
-- Personal tasks can carry ordinary private task attachments. A manager must make restricted client or project assignments. The new cash ledger, attendance attempts and equipment checklist items do not yet have their own evidence upload controls. Existing expense and shoot attachments are available in their respective areas.
+- Personal tasks can carry ordinary private task attachments. A manager must make restricted client or project assignments. The cash ledger, attendance attempts and equipment checklist items support private records of evidence. Reconciliation, approval and equipment inspection retain the existing evidence.
 - Invoice cancellation supports controlled voiding and receipt reversal. A separate statutory credit-note document type and a digital or stamped-signature asset workflow require further work and accountant approval. Brand-neutral combined reports and legacy print views use the shared print engine.
 - Confirm GPS behavior, employee devices, notification delivery, bank reconciliation and the actual Oracle recovery path in controlled office acceptance. Synthetic tests exercise both upgrade paths and protect the supplied transfer plan.
 

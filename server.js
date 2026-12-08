@@ -49,7 +49,7 @@ const certPath = process.env.TLS_CERT_PATH;
 const files = database === ':memory:' ? null : createLocalFiles(db, {
   directory: fileStoragePath(database, process.env.FILE_STORAGE_DIRECTORY),
   siteOrigin: publicOrigin?.origin,
-  retentionDays: Number(process.env.FILE_RETENTION_DAYS || 30),
+  retentionDays: Number(process.env.FILE_RETENTION_DAYS || 30), studioFiles: true,
 });
 if (Boolean(keyPath) !== Boolean(certPath)) throw new Error('Set both TLS_KEY_PATH and TLS_CERT_PATH for direct HTTPS.');
 const secureCookies = Boolean(keyPath || publicOrigin?.protocol === 'https:' || process.env.SECURE_COOKIES === '1');

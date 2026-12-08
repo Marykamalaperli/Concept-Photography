@@ -1724,25 +1724,28 @@ function fileQuery(kind, record) {
   return '?' + new URLSearchParams({ kind, record });
 }
 
-const fileContextNames = { task: 'Task files', project: 'Project files', client: 'Client files', expense: 'Expense receipts', profile: 'Profile photos' };
+const fileContextNames = { task: 'Task files', project: 'Project files', client: 'Client files', expense: 'Expense receipts', profile: 'Profile photos',
+  'cash-evidence': 'Financial evidence', 'equipment-evidence': 'Equipment photos', 'attendance-evidence': 'Attendance evidence',
+};
 
-async function filesDialog(kind, record) {
+async function filesDialog(kind, record, readOnly = false) {
   const items = await fileRequest(fileQuery(kind, record));
   const task = kind === 'task' ? state.tasks.find((item) => item.id === record) : null;
-  const canAdd = !task || (!task.completed_at && task.shoot_status === 'booked');
-  const reconciledExpense = kind === 'expense' && ledgerData().expenses.find((item) => item.id === record)?.locked_at;
+  const canAdd = !readOnly && (!task || (!task.completed_at && task.shoot_status === 'booked'));
+  const reconciledExpense = readOnly || kind === 'expense' && ledgerData().expenses.find((item) => item.id === record)?.locked_at;
   const active = kind === 'profile' ? employee(record)?.active_photo_id : null;
-  const label = kind === 'profile' ? 'PNG or JPEG, up to 3 MB' : 'PNG, JPEG or PDF, up to 10 MB';
+  const label = kind === 'profile' ? 'PNG or JPEG, up to 3 MB' :
+    kind === 'equipment-evidence' ? 'PNG or JPEG, up to 10 MB' : 'PNG, JPEG or PDF, up to 10 MB';
   openDialog(fileContextNames[kind], label, `
     <div class="operation-stack">
       ${items.length ? `<ul class="file-register">${items.map((item) => `<li class="file-entry">
-        ${kind === 'profile' ? `<img class="profile-photo-preview" src="/api/files/${e(item.id)}?preview=1" alt="Uploaded profile photo" width="64" height="64">` : tile('file-text', 'neutral')}
+        ${['profile','equipment-evidence'].includes(kind) ? `<img class="profile-photo-preview" src="/api/files/${e(item.id)}?preview=1" alt="${kind === 'profile' ? 'Uploaded profile photo' : e(item.name)}" width="64" height="64">` : tile('file-text', 'neutral')}
         <div class="file-name"><a class="text-link" href="/api/files/${e(item.id)}">${e(item.name)}</a>
         <p>${item.id === active ? 'Active photo · ' : ''}${Math.ceil(item.byte_length / 1024)} KB · ${shortDate.format(item.created_at)}</p></div>
         <div class="card-actions">
         ${kind === 'profile' && item.id !== active ? `<button class="btn secondary" type="button" data-action="activate-photo"
           data-id="${record}" data-file-id="${e(item.id)}">Use photo</button>` : ''}
-        ${(kind !== 'task' || manager() || item.uploaded_by === actorId) ? `<button type="button" class="btn secondary"
+        ${!readOnly && (kind !== 'task' || manager() || item.uploaded_by === actorId) ? `<button type="button" class="btn secondary"
           data-action="rename-file" data-kind="${kind}" data-id="${record}" data-file-id="${e(item.id)}" data-name="${e(item.name)}" data-revision="${item.edit_revision}">Edit file name</button>` : ''}
         ${!reconciledExpense && item.id !== task?.completion_file_id && (kind !== 'task' || manager() || item.uploaded_by === actorId)
           ? `<button type="button" class="btn secondary" data-action="remove-file" data-kind="${kind}" data-id="${record}" data-file-id="${e(item.id)}">Remove file</button>` : ''}
@@ -1751,7 +1754,7 @@ async function filesDialog(kind, record) {
       ${canAdd ? entryForm('local-file', `
         <input type="hidden" name="kind" value="${kind}">
         <input type="hidden" name="record" value="${record}">
-        <label class="full">Select a file<input name="attachment" type="file" required accept="${kind === 'profile' ? 'image/png,image/jpeg' : 'image/png,image/jpeg,application/pdf'}"></label>
+        <label class="full">Select a file<input name="attachment" type="file" required accept="${['profile','equipment-evidence'].includes(kind) ? 'image/png,image/jpeg' : 'image/png,image/jpeg,application/pdf'}"></label>
       `, 'Upload file', false) : ''}
     </div>`);
 }
@@ -2481,6 +2484,10 @@ document.addEventListener('click', (event) => {
   const task = () => state.tasks.find((item) => item.id === id);
   if (snapshot === undefined && !['menu', 'sign-out', 'retry-dashboard', 'retry-account-setup', 'profile-files',
     'close', 'activate-photo', 'remove-file'].includes(action)) return;
+  if (action === 'record-evidence') {
+    mutate(button,() => filesDialog(button.dataset.kind,id,button.dataset.readOnly === 'true'));
+    return;
+  }
   if (action.startsWith('studio-')) {
     // Row actions focus new inputs without running a server mutation.
     if (['studio-add-line','studio-checkout-line','studio-remove-line'].includes(action)) void advancedViews.handle(button);

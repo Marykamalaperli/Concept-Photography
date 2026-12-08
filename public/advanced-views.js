@@ -65,6 +65,8 @@ export function createAdvancedViews(ui) {
     // The shared action utility accepts one value. Keep secondary payload in a separate data attribute.
     return button(label, 'studio-' + name, icon, variant, id).replace('<button ', '<button data-studio-value="' + e(value ?? '') + '" ');
   };
+  const evidence = (kind, id, readOnly = false) => button(kind === 'equipment-evidence' ? 'Photos' : 'Attachments','record-evidence','paperclip','secondary',id)
+    .replace('<button ', `<button data-kind="${kind}" data-read-only="${readOnly}" `);
   const download = (label, fragment, query = {}) => `<a class="btn secondary" href="/api/studio/${fragment}${queryString(query)}">${e(label)}</a>`;
   const requestKey = () => hidden('requestKey', crypto.randomUUID());
   const lookup = (key, id) => state()[key]?.find((row) => row.id === Number(id));
@@ -173,6 +175,7 @@ export function createAdvancedViews(ui) {
         row.source === 'payment' && !row.company ?
           button('Classify linked shoot','edit-task','pencil','secondary',row.task_id) :
           button(row.source === 'payment' ? 'Edit payment' : 'Edit expense', 'edit-' + row.source, 'pencil', 'secondary', row.id))}
+      ${row.source === 'cash' ? evidence('cash-evidence',row.id,Boolean(row.voided_at || row.reconciled_at)) : ''}
       ${manager() ? action(reversed ? 'Restore' : 'Reverse', 'cash-state', row.id, reversed ? 'undo' : 'archive', 'secondary', row.source + ':' + (reversed ? 'restore' : 'void')) : ''}
       ${manager() && !reversed && !row.reconciled_at && row.source === 'cash' ? action('Reconcile','cash-state',row.id,'check','secondary','cash:reconcile') : ''}</div>`,
     ]), reversed ? 'Reversed finance transactions' : label);
@@ -388,15 +391,15 @@ export function createAdvancedViews(ui) {
       <div><dt>Remaining</dt><dd>${mins(progress.remaining)}</dd></div><div><dt>Overtime after grace</dt><dd>${mins(progress.overtime)}</dd></div></dl>` : ''}` :
       '<p>The studio’s standard attendance policy applies today.</p>')}
       ${panel('Clock-in attempts',table(['Date','Attempted at','Shift','Request'],data.attempts.map((row) => [
-        e(row.work_date),timestamp(row.attempted_at),e(row.shift_name),row.status ? displayState(row.status) :
-          action('Raise attendance request','exception',row.id,'plus')]),'Clock-in attempts'))}
+        e(row.work_date),timestamp(row.attempted_at),e(row.shift_name), `<div class="studio-actions">${row.status ? displayState(row.status) :
+          action('Raise attendance request','exception',row.id,'plus')}${evidence('attendance-evidence',row.id,row.status === 'approved')}</div>`]),'Clock-in attempts'))}
       ${manager() ? panel('Shift schedule',table(['Employee','Shift','From','Through','Timing','Priority','Actions'],
         data.assignments.map((row) => [e(row.employee_name),e(row.name),e(row.effective_from),e(row.effective_to || 'Ongoing'),
           timeText(row.start_minute) + '–' + timeText(row.end_minute) + ' IST', e(['Standard','Temporary','Shoot day'][row.priority]),
           action('Assign a change','assign-shift',row.employee_id,'calendar-days')]),'Employee shift assignments')) +
         panel('Pending attendance requests',table(['Employee','Date','Actual attempt','Requested in','Reason','Actions'],data.pending.map((row) => [
           e(row.employee_name),e(row.day_from),timestamp(row.attempted_at),timestamp(row.clock_in),e(row.reason),
-          `<div class="studio-actions">${action('Review','exception-review',row.id,'check')}</div>`]),'Attendance request queue')) +
+          `<div class="studio-actions">${action('Review','exception-review',row.id,'check')}${evidence('attendance-evidence',row.attempt_id)}</div>`]),'Attendance request queue')) +
         panel('Departures with a shortfall',table(['Employee','Departure','Shortfall','Reason'],
           data.departures.map((row) => [e(row.employee_name),timestamp(row.clock_out),row.shortfall_minutes + ' min',e(row.reason)]),'Shift shortfalls')) +
         panel('Attendance report',`<form class="studio-filters" action="/api/studio/attendance.pdf" method="get">
@@ -442,8 +445,9 @@ export function createAdvancedViews(ui) {
       rows.map((row) => [e(row.shoot_name) + '<small>' + e(row.lead_name) + '</small>',e(row.equipment_name) + '<small>' + e(row.asset_code) + '</small>',
         e(row.quantity),e(row.checkout_condition) + '<small>' + e(row.inspection_notes || row.return_notes) + '</small>',
         displayState(row.return_status || 'awaiting declaration'),displayState(row.inspection_status || 'awaiting verification'),
-        row.lead_id === actor().id && !row.submitted_at ? action('Declare return','return',row.id,'clipboard-check') :
-          manager() && row.submitted_at && row.inspection_status !== 'verified' ? action('Inspect return','inspect',row.id,'clipboard-check') : '—']),label);
+        `<div class="studio-actions">${row.lead_id === actor().id && !row.submitted_at ? action('Declare return','return',row.id,'clipboard-check') :
+          manager() && row.submitted_at && row.inspection_status !== 'verified' ? action('Inspect return','inspect',row.id,'clipboard-check') : ''}
+          ${evidence('equipment-evidence',row.id,Boolean(row.inspected_at))}</div>`]),label);
     return `
       ${needsReturn.length ? panel('Returns to declare',checkoutRows(needsReturn,'Returns to declare')) : ''}
       ${manager() ? panel('Equipment Return Verification',checkoutRows(waiting,'Verification queue') +
