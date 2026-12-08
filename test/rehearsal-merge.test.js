@@ -252,6 +252,8 @@ async function advancedFixtures(t) {
     const insert = db.prepare("INSERT INTO employees(id,name,role,email,color) VALUES(?,?, 'Fixture Staff', ?, 'sage')");
     for (let id = 6; id <= 9; id++) insert.run(id,'Fixture staff '+id,'staff'+id+'@example.invalid');
     db.exec("INSERT INTO role_permissions(role,permission) VALUES('Studio Assistant','manage-finance'); UPDATE employees SET company='rio' WHERE id=3");
+    const notice = db.prepare("INSERT INTO operation_notices(employee_id,event_key,title,message,created_at) VALUES(2,?,'Existing notice','Preserve read state',?)");
+    for (let index=0; index<30; index++) notice.run('system:shared-review:'+index,when);
   });
   const baseline = (await stageAdvancedProduction({ production:merged.database,outputDir:join(home,'prepared-31'),
     previousPlan:approved.plan })).database;
@@ -280,7 +282,7 @@ async function advancedFixtures(t) {
       DELETE FROM auth_sessions WHERE token_hash='starting-session';
       INSERT INTO operation_notices(employee_id,event_key,title,message,created_at)
         VALUES(2,'system:new-rehearsal','Rehearsal notice','Temporary',${now}),(3,'system:new-rehearsal','Rehearsal notice','Temporary',${now});
-      UPDATE operation_notices SET read_at=${now} WHERE event_key='system:original'`);
+      UPDATE operation_notices SET read_at=${now} WHERE event_key='system:original' OR event_key LIKE 'system:shared-review:%'`);
     const audit = db.prepare("INSERT INTO business_audit(subject,record_id,action,occurred_at) VALUES('fixture',2,'Rehearsal event',?)");
     for (let index=0; index<25; index++) audit.run(now);
     const add = db.prepare(assignments);
@@ -315,7 +317,7 @@ test('advanced transfer stages 30 and 31, preserves original imports and changes
   assert.deepEqual(dry.ignored.auth_sessions,{inserted:1,updated:0,deleted:1});
   assert.deepEqual(dry.ignored.access_audit,{inserted:1,updated:0,deleted:0});
   assert.deepEqual(dry.ignored.business_audit,{inserted:25,updated:0,deleted:0});
-  assert.deepEqual(dry.ignored.operation_notices,{inserted:2,updated:1,deleted:0});
+  assert.deepEqual(dry.ignored.operation_notices,{inserted:2,updated:31,deleted:0});
   assert.equal(dry.changes.length,14);
   assert.deepEqual(dry.access.find(({employeeId}) => employeeId===3).grantsAdded,['manage-finance']);
   assert.deepEqual(dry.shifts.reviewed.find(({template}) => template==='C').shiftC,{gross:510,break:30,net:480,separateConfirmationStored:false});
