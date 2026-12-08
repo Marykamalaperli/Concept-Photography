@@ -35,6 +35,7 @@ export async function workspaceRequest(path, body, stateTag) {
   if (!response.ok) {
     const error = new Error(payload?.error || 'The workspace could not complete the request. Try again.');
     error.status = response.status;
+    if (Number.isInteger(payload?.attemptId)) error.attemptId = payload.attemptId;
     if (Array.isArray(payload?.conflicts)) error.conflicts = payload.conflicts;
     throw error;
   }

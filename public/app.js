@@ -1,3 +1,4 @@
+import { createAdvancedViews } from './advanced-views.js';
 import { belongsToCompany, companyLabel, companyNames, operatingCompanies } from './companies.js';
 import { createShootSubmissionViews } from './shoot-submission-views.js';
 import { createAccountViews, generateTemporaryPassword } from './account-views.js';
@@ -89,10 +90,10 @@ const employeeNav = [
 ];
 const navGroups = [
   ['Overview', ['dashboard', 'notifications']],
-  ['Scheduling', ['schedule', 'shoot-calendar', 'shoot-submissions', 'daily-plans', 'task-board', 'work']],
-  ['People & hours', ['team', 'attendance', 'leave', 'work-log', 'employee-insights', 'payroll']],
-  ['Studio operations', ['projects', 'clients', 'scoped-work', 'footage', 'approvals', 'reviews']],
-  ['Finance', ['finances', 'revenue']],
+  ['Scheduling', ['schedule', 'shoot-calendar', 'shoot-register', 'shoot-submissions', 'daily-plans', 'personal-tasks', 'task-board', 'work']],
+  ['People & hours', ['team', 'attendance', 'studio-shifts', 'leave', 'work-log', 'employee-insights', 'payroll']],
+  ['Studio operations', ['projects', 'clients', 'scoped-work', 'studio-equipment', 'footage', 'approvals', 'reviews']],
+  ['Finance', ['studio-finance', 'quotations', 'invoices', 'finances', 'revenue']],
   ['Administration', ['announcements', 'settings', 'audit-history']],
   ['Support', ['help']],
 ];
@@ -178,8 +179,16 @@ const day = (value) => dateKey.format(value);
 const today = () => day(Date.now());
 const tag = (label, color) => `<span class="tag ${color}"><span class="dot"></span>${label}</span>`;
 
-const nav = () => manager() ? adminNav : [
+const advancedFinanceNav = [
+  ['studio-finance', 'Company finance', 'wallet'], ['quotations', 'Quotations', 'file-text'], ['invoices', 'Invoices', 'receipt'],
+];
+const advancedCrewNav = [['studio-shifts', 'Employee shifts', 'clock-3'], ['studio-equipment', 'Equipment', 'package'], ['personal-tasks', 'My Tasks', 'list']];
+const nav = () => manager() ? [...adminNav, ...(state.advancedStudio ? [
+  ...advancedCrewNav, ...advancedFinanceNav, ['shoot-register', 'Monthly Shoot Register', 'calendar-days'],
+] : [])] : [
   ...employeeNav,
+  ...(state.advancedStudio ? advancedCrewNav : []),
+  ...(state.advancedStudio && state.financeLedger ? advancedFinanceNav : []),
   ...(state.financeLedger ? [['finances', 'Finances', 'wallet']] : []),
   ...(actor()?.permissions?.some((permission) => permission.startsWith('review-') && permission !== 'review-shoots') ? [['reviews', 'Review queue', 'inbox']] : []),
   ...(actor()?.permissions?.some((permission) => Object.hasOwn(businessLabels, permission)) ? [['scoped-work', 'Client and project desk', 'briefcase']] : []),
@@ -434,7 +443,10 @@ function mapLink(site, named = false) {
 }
 
 function dashboard() {
-  if (!manager()) return hrViews.dashboard(helpViews.banner() + shootSubmissionViews.summary());
+  if (!manager()) return hrViews.dashboard(helpViews.banner() + (state.advancedStudio ? `<section class="panel studio-panel">
+    <div class="studio-actions">${actionButton('Add Task','studio-personal','plus')}${viewLink('personal-tasks','My Tasks')}
+    ${viewLink('schedule','My Schedule')}${viewLink('shoot-calendar','My Calendar')}${viewLink('studio-shifts','My shift')}
+    ${viewLink('studio-equipment','Equipment')}</div></section>` : '') + shootSubmissionViews.summary());
   const now = Date.now();
   const date = today();
   const month = date.slice(0, 7);
@@ -482,6 +494,9 @@ function dashboard() {
   const reviews = state.plans.filter((item) => item.status === 'submitted').length + pendingRequests().length;
   return `
     ${heading('Admin Dashboard', '', actionButton('Schedule shoot', 'new-shoot', 'plus'), studioDate.format(now) + ' · IST')}
+    ${state.advancedStudio ? `<section class="panel studio-panel"><div class="studio-actions">
+    ${[['studio-finance','Company finance'],['quotations','Quotations'],['invoices','Invoices'],['studio-shifts','Shift assignments and exceptions'],
+      ['shoot-register','Monthly Shoot Register'],['studio-equipment','Equipment verification']].map(([url,label]) => viewLink(url,label)).join('')}</div></section>` : ''}
     ${metrics([
       ['On duty', active.length],
       ['Shoots today', bookedToday.length],
@@ -528,7 +543,9 @@ function clockCard() {
   const canClockIn = !shift && Boolean(state.office || sites.length);
   const canClockOut = Boolean(shift && boundSite);
   const officeHours = hrViews.officeHours();
-  const target = manager() ? hrViews.workTarget() : null;
+  const assigned = state.studioShift?.assignment;
+  const target = state.studioShift?.target ?? (manager() ? hrViews.workTarget() : null);
+  const showMinute = (value) => String(Math.floor(value / 60)).padStart(2,'0') + ':' + String(value % 60).padStart(2,'0');
   const clockButton = (label, symbol, available) => available ? actionButton(label, 'clock', symbol) :
     `<button type="button" class="btn secondary" disabled>${icon(symbol)}${label}</button>`;
   return `<section class="panel hr-panel hr-clock">
@@ -540,6 +557,8 @@ function clockCard() {
           max="${Math.ceil(target.required / 60_000)}" value="${Math.floor(target.actual / 60_000)}"></progress>` : ''}` :
         `<p class="hr-time-label">${shift ? 'Checked in at' : 'Attendance today'}</p>
           <p class="clock-current">${shift ? time(shift.clock_in) + ' IST' : 'Ready to check in'}</p>`}
+      ${assigned ? `<p class="hr-muted">${e(assigned.name)} · ${showMinute(assigned.start_minute)}–${showMinute(assigned.end_minute)} IST</p>
+        <p class="hr-muted">Clock in ${showMinute(assigned.start_minute-assigned.early_minutes)}–${showMinute(assigned.start_minute+assigned.late_minutes)} IST</p>` : ''}
       ${!shift && sites.length ? `<label class="clock-site">Check-in site
         <select id="clock-target">
           ${state.office ? '<option value="">' + e(officeSites(state.office).length > 1 ? 'Office locations' : state.office.name) + '</option>' : ''}
@@ -610,7 +629,7 @@ function table(caption, columns, rows) {
 
 const accountViews = createAccountViews({
   e, heading, empty, tag, avatar, table, action: actionButton, link: viewLink, openDialog, form: entryForm,
-  day, time, state: () => state, actor,
+  day, time, today, state: () => state, actor,
 });
 
 function teamPage() {
@@ -1189,7 +1208,13 @@ function settingsPage() {
     </dl>`;
 }
 
+const advancedViews = createAdvancedViews({
+  e, heading, button: actionButton, form: entryForm, modal: openDialog, state: () => state, actor, manager, request, render,
+  day, today, money, time, localInput: studioDateTimeInput,
+});
+const advancedPages = ['studio-finance','quotations','invoices','shoot-register','studio-equipment','studio-shifts','personal-tasks'];
 const pages = {
+  ...Object.fromEntries(advancedPages.map((key) => [key, () => advancedViews.page(key)])),
   help: helpViews.page,
   dashboard, 'daily-plans': operationsViews.plansPage, footage: footageViews.page, revenue: revenueViews.page, projects: projectViews.page, 'employee-insights': insightViews.page, reviews: reviewViews.page, settings: settingsPage, 'audit-history': auditViews.page, 'scoped-work': scopedViews.page, team: teamPage, schedule: schedulePage, 'shoot-submissions': () => shootSubmissionViews.page(), 'shoot-calendar': () => hrViews.shootCalendar(),
   'task-board': () => hrViews.taskBoard(), 'work-log': () => hrViews.workLog(), leave: () => hrViews.leave(), payroll: () => hrViews.payroll(),
@@ -1250,6 +1275,7 @@ function render() {
     return;
   }
   main.innerHTML = workQueueBanner() + pages[page]();
+  if (advancedPages.includes(page)) void advancedViews.load(page);
   if (page === 'help') showInstallStatus();
   if (page === 'notifications') prepareMobileAlerts();
   if (dialog.open && dialog.dataset.taskId) {
@@ -1273,7 +1299,11 @@ function tick() {
   if (hours) hours.textContent = hrViews.todayClock();
   const target = document.querySelector('#work-target');
   if (target) {
-    const work = hrViews.workTarget();
+    const snapshot = state.studioShift;
+    const ticking = Boolean(shiftFor(actorId) && !state.workPeriods.some((period) => period.end_at == null && ['lunch','personal'].includes(period.kind)));
+    const actual = (snapshot?.target.actual ?? 0) + (ticking && snapshot ? Math.max(0, Date.now() - snapshot.at) : 0);
+    const work = snapshot ? { required:snapshot.target.required, actual, remaining:Math.max(0,snapshot.target.required-actual),
+      aboveTarget:Math.max(0,actual-snapshot.target.required) } : hrViews.workTarget();
     target.textContent = workTargetLabel(work);
     const progress = document.querySelector('.clock-progress');
     if (progress) progress.value = Math.floor(work.actual / 60_000);
@@ -1328,6 +1358,7 @@ function clearWorkspace(info) {
   locationCheck = '';
   financeMonth = '';
   financeCompany = '';
+  advancedViews.reset();
   session = info;
   clockTarget = '';
   endedTrackingShift = undefined;
@@ -1953,6 +1984,8 @@ function paymentForm(task, payment) {
       .map((shoot) => `<option value="${shoot.id}" data-available="${available(shoot) / 100}"${shoot.id === task.id ? ' selected' : ''}>${e(shoot.title)} · ${e(shoot.client_name)} · ${e(companyLabel(shoot.company))}</option>`).join('')}
     </select></label>` : `<input type="hidden" name="taskId" value="${task.id}">`;
   openDialog(payment ? payment.locked_at ? 'Correct reconciled payment' : 'Edit payment' : 'Record payment', e(task.title), entryForm('payments', `
+    ${state.advancedStudio ? `<label class="full">Select Company<select name="company"${payment ? '' : ' required'}>
+      ${financeCompanyOptions(payment ? task.company : '', 'Choose a company')}</select></label>` : ''}
     ${taskPicker}${ledgerVersion(payment)}
     <label>Amount received (₹)<input name="amount" type="number" min="0.01" max="${available(task) / 100}" step="0.01" value="${payment ? payment.amount_paise / 100 : ''}" required></label>
     <label>Date received<input name="date" type="date" max="${today()}" value="${payment?.paid_on || today()}" required></label>
@@ -1980,6 +2013,7 @@ function shootIncomeForm(task) {
   const locked = ledger.payments.some((entry) => entry.task_id === task.id && entry.locked_at);
   openDialog('Edit shoot income', e(task.title) + ' · ' + e(companyLabel(task.company)), entryForm('ledger/shoot-value', `
     <input type="hidden" name="taskId" value="${task.id}"><input type="hidden" name="editRevision" value="${task.edit_revision}">
+    ${state.advancedStudio ? `<label class="full">Select Company<select name="company" required>${financeCompanyOptions(task.company,'Choose a company')}</select></label>` : ''}
     <label class="full">Expected income (₹)<input name="amount" type="number" required min="${paidFor(task.id, ledger) / 100}" max="999999999.99" step="0.01" value="${task.income_paise / 100}"></label>
     ${locked ? correctionField(true) : ''}`, 'Save changes'));
 }
@@ -1988,11 +2022,11 @@ function expenseForm(expense) {
   const data = ledgerData();
   openDialog(expense ? expense.locked_at ? 'Correct reconciled expense' : 'Edit expense' : 'Add expense', '', entryForm('expenses', `
     ${ledgerVersion(expense)}
+    <label class="full">Select Company<select name="company"${!expense || !manager() ? ' required' : ''}>${financeCompanyOptions(expense?.company,'Choose a company')}</select></label>
     <label class="full">Expense name<input name="name" maxlength="100" value="${e(expense?.name)}" required></label>
     <label>Category<input name="category" maxlength="100" required placeholder="Equipment, travel, or supplies" value="${e(expense?.category)}"></label>
     <label>Amount (₹)<input name="amount" type="number" min="0.01" step="0.01" value="${expense ? expense.amount_paise / 100 : ''}" required></label>
     <label>Date spent<input name="date" type="date" max="${today()}" value="${expense?.spent_on || today()}" required></label>
-    <label class="full">Company / Organisation<select name="company"${manager() ? '' : ' required'}>${financeCompanyOptions(expense?.company)}</select></label>
     <label>Payment method<input name="method" maxlength="140" value="${e(expense?.method)}"></label>
     <label>Vendor or recipient<input name="vendor" maxlength="140" value="${e(expense?.vendor)}"></label>
     <label>Project<select name="projectId"><option value="">No project</option>${data.projects.map((project) =>
@@ -2299,6 +2333,7 @@ function clockAction(button, taskId) {
   const employeeId = actorId;
   const shift = shiftFor(employeeId);
   const action = shift ? 'out' : 'in';
+  if (shift && state.advancedStudio) return advancedViews.departure(shift.id);
   mutate(button, async () => {
     const label = button.lastChild.textContent;
     button.lastChild.textContent = 'Getting location…';
@@ -2309,6 +2344,9 @@ function clockAction(button, taskId) {
       if (action === 'out') stopShiftTracking(shift.id);
       showToast(`Clocked ${action}. Time and location recorded.`);
       await refreshAfterSave();
+    } catch (error) {
+      if (error.attemptId) advancedViews.exception(error.attemptId);
+      else throw error;
     } finally {
       button.lastChild.textContent = label;
     }
@@ -2435,6 +2473,7 @@ document.addEventListener('click', (event) => {
     togglePassword(toggle);
     return;
   }
+  if (event.target.closest('[data-studio-equipment-link]') && dialog.open) dialog.close();
   const button = event.target.closest('button[data-action]');
   if (!button || !actor()) return;
   const { action, value } = button.dataset;
@@ -2442,6 +2481,16 @@ document.addEventListener('click', (event) => {
   const task = () => state.tasks.find((item) => item.id === id);
   if (snapshot === undefined && !['menu', 'sign-out', 'retry-dashboard', 'retry-account-setup', 'profile-files',
     'close', 'activate-photo', 'remove-file'].includes(action)) return;
+  if (action.startsWith('studio-')) {
+    // Row actions focus new inputs without running a server mutation.
+    if (['studio-add-line','studio-checkout-line','studio-remove-line'].includes(action)) void advancedViews.handle(button);
+    else mutate(button, () => advancedViews.handle(button));
+    return;
+  }
+  if (action === 'end-shift' && state.advancedStudio) {
+    advancedViews.departure(id);
+    return;
+  }
   if (['guide-start', 'guide-back', 'guide-next', 'guide-skip'].includes(action)) {
     helpViews.action(action);
     return;
@@ -2735,6 +2784,7 @@ document.addEventListener('click', (event) => {
     case 'payment-due': paymentDueForm(task()); break;
     case 'print-revenue': if (manager()) revenueViews.print(); break;
     case 'print-finance': printReport({
+      company: ['concept','rio'].includes(financeCompany) ? financeCompany : null,
       title: 'Income, expenses and cash profit',
       period: financePeriod(),
       subject: 'Indian rupees (INR)',
@@ -3026,7 +3076,9 @@ for (const type of ['input', 'change']) dialog.addEventListener(type, (event) =>
   if (form && (form.elements.editRevision || form.elements.priorPermissions || form.elements.version)) form.dataset.unsaved = 'true';
 });
 
+document.addEventListener('change', (event) => advancedViews.selectPreset(event.target));
 document.addEventListener('input', (event) => {
+  advancedViews.updateEstimate(event.target.form);
   if (event.target.dataset.directory === 'query') accountViews.filter(event.target);
   if (!['mapsUrl', 'additionalMapsUrl'].includes(event.target.name)) return;
   event.target.closest('.map-fields').querySelectorAll('input[type="number"]').forEach((field) => { field.value = ''; });
@@ -3034,6 +3086,11 @@ document.addEventListener('input', (event) => {
 
 document.addEventListener('submit', (event) => {
   const form = event.target;
+  if (form.dataset.studioFilter) {
+    event.preventDefault();
+    advancedViews.controlled(form);
+    return;
+  }
   const kind = form.dataset.form;
   if (!kind) return;
   event.preventDefault();
@@ -3042,6 +3099,10 @@ document.addEventListener('submit', (event) => {
   errorNote.hidden = true;
   const fields = new FormData(form);
   const data = Object.fromEntries(fields);
+  if (state.advancedStudio && kind === 'expenses' && data.id && !data.company) delete data.company;
+  if (state.advancedStudio && kind === 'payments' && data.id && !data.company) delete data.company;
+  if (kind.startsWith('studio/')) advancedViews.serialize(kind, fields, data);
+  if (kind === 'attendance') data.emergency = fields.has('emergency');
   if (kind === 'attendance' && data.action === 'end-shift' && !navigator.onLine) {
     offlineDeparture = { command: {
       requestId: crypto.randomUUID(), shiftId: Number(data.shiftId), reportedAt: Date.now(), employeeId: actorId,
@@ -3068,6 +3129,9 @@ document.addEventListener('submit', (event) => {
     data.transferred = fields.has('transferred');
     data.stored = fields.has('stored');
   }
+  if (kind === 'employees' && data.shiftTemplate) data.employeeShift = {
+    template:data.shiftTemplate, from:data.shiftFrom, confirmAlternate:fields.has('confirmAlternate'),
+  };
   if (kind === 'employees' && form.elements.requirePasswordChange) data.requirePasswordChange = fields.has('requirePasswordChange');
   if (kind === 'employees/access' && fields.has('restore')) data.restore = true;
   if (kind === 'account/setup' || kind === 'company/setup') {
@@ -3106,6 +3170,11 @@ document.addEventListener('submit', (event) => {
       data.startAt = `${data.shootFrom}:00+05:30`;
       data.endAt = `${data.shootTo}:00+05:30`;
       if (form.querySelector('.crew-fields')) data.crew = fields.getAll('crew');
+    } else if (data.personal === 'true') {
+      data.personal = true;
+      data.personalDate = data.startDate;
+      if (data.startTime) data.startAt = `${data.startDate}T${data.startTime}:00+05:30`;
+      if (data.startTime && data.endTime) data.endAt = `${data.startDate}T${data.endTime}:00+05:30`;
     } else if (!data.unscheduled) {
       data.startAt = `${data.startDate}T${data.startTime}:00+05:30`;
     }
@@ -3227,12 +3296,13 @@ document.addEventListener('submit', (event) => {
         return;
       }
       if (ownsDialog) dialog.close();
-      if (ownsDialog && kind === 'tasks' && !data.delegated && !data.parentShootId && !['schedule', 'shoot-calendar', 'task-board'].includes(page)) {
+      if (ownsDialog && kind === 'tasks' && !data.personal && !data.delegated && !data.parentShootId && !['schedule', 'shoot-calendar', 'task-board'].includes(page)) {
         location.hash = data.category === 'Photo shoot' ? '#shoot-calendar' : '#task-board';
       }
       showToast(result?.warning || (kind === 'shoot-submissions' ? 'Shoot submitted for review.' :
         kind === 'shoot-submissions/revise' ? 'Proposal updated.' : kind === 'shoot-submissions/review' ? 'Shoot decision saved.' : data.action === 'submit-completion' ? 'Work submitted for review.' : savedMessages[kind]));
       await refreshAfterSave();
+      if (kind.startsWith('studio/') || kind === 'ledger/void' || kind === 'hr/review' || advancedPages.includes(page)) await advancedViews.invalidate(page);
       if (page === 'reviews') await reviewViews.load();
       if (page === 'scoped-work') await scopedViews.load();
       if (page === 'employee-insights' && (kind === 'worksheet/remark' || kind === 'attendance/review-shift')) {

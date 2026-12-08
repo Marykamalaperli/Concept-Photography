@@ -21,8 +21,8 @@ const elapsedClock = (ms) => {
   return [Math.floor(seconds / 3600), Math.floor(seconds / 60) % 60, seconds % 60].map((value) => String(value).padStart(2, '0')).join(':');
 };
 const bookingState = (shoot) => shoot.completed_at ? 'done' : shoot.shoot_status || 'booked';
-const bookingLabels = { booked: 'Booked', postponed: 'Postponed', done: 'Done', cancelled: 'Cancelled' };
-const bookingColors = { booked: 'lavender', postponed: 'sand', done: 'sage', cancelled: 'neutral' };
+const bookingLabels = { pending: 'Pending approval', booked: 'Booked', postponed: 'Postponed', done: 'Done', cancelled: 'Cancelled' };
+const bookingColors = { pending: 'sand', booked: 'lavender', postponed: 'sand', done: 'sage', cancelled: 'neutral' };
 
 import { printReport } from './print-report.js';
 
@@ -187,7 +187,7 @@ export function createHrViews(ui) {
   function shootRows(items) {
     return items.length ? items.map((shoot) => `<article class="hr-entry hr-shoot-row">
       ${bookingState(shoot) === 'postponed' ? `<span class="hr-date-tile">${icon('calendar-clock')}</span>` : dateTile(day(shoot.start_at))}
-      <div><button type="button" class="hr-title-button" data-action="details" data-id="${shoot.id}">${e(shoot.title)}</button>
+      <div><button type="button" class="hr-title-button" data-action="${shoot.proposal ? 'shoot-submission-view' : 'details'}" data-id="${shoot.id}">${e(shoot.title)}</button>
       <p class="hr-muted">${bookingState(shoot) === 'postponed' ? e(shoot.location) :
         `${time(shoot.start_at)} – ${shootEndLabel(shoot)} · ${e(shoot.location)}`}${shoot.crew?.length ? ' · ' + e(shoot.crew.map((member) => member.employee_id === actor().id ? 'You' : member.name).join(', ')) : ''}</p></div>
       ${calendarTag(shoot)}</article>`).join('') : empty('No shoots to show.');
@@ -199,7 +199,10 @@ export function createHrViews(ui) {
     const period = shootMonth || currentPeriod;
     const start = period + '-01';
     const dates = dateRange(start, monthEnd(period, day));
-    const visible = state().tasks.filter((task) => task.category === 'Photo shoot' &&
+    const pending = state().shootSubmissions.filter((row) => row.status === 'pending' && row.created_by === actor().id)
+      .map((row) => ({ ...row, proposal: true, shoot_status: 'pending', start_at: Date.parse(row.startAt), estimate:
+        (Date.parse(row.endAt) - Date.parse(row.startAt)) / 60000, employee_id: actor().id, crew: [] }));
+    const visible = [...state().tasks,...pending].filter((task) => task.category === 'Photo shoot' &&
       (shootFilter === 'all' || (shootFilter === 'mine' ? assignedTo(task, actor().id) : bookingState(task) === shootFilter)))
       .sort((a, b) => a.start_at - b.start_at);
     const agenda = visible.filter((shoot) => bookingState(shoot) !== 'postponed' && day(shoot.start_at).startsWith(period));
@@ -218,7 +221,7 @@ export function createHrViews(ui) {
       return `<div class="hr-calendar-day ${date === currentDay ? 'today' : ''}">
         <span class="hr-calendar-number" aria-label="${dayLabel(date)}">${Number(date.slice(8))}</span>
         ${holiday ? `<span class="hr-calendar-holiday">${e(holiday)}</span>` : ''}
-        ${shoots.slice(0, 2).map((shoot) => `<button type="button" class="hr-calendar-event ${bookingState(shoot)}" data-action="details" data-id="${shoot.id}" title="${e(shoot.title)}">
+        ${shoots.slice(0, 2).map((shoot) => `<button type="button" class="hr-calendar-event ${bookingState(shoot)}" data-action="${shoot.proposal ? 'shoot-submission-view' : 'details'}" data-id="${shoot.id}" title="${e(shoot.title)}">
           <time>${time(shoot.start_at)}</time><span>${e(shoot.title)}</span><span class="sr-only">, ${bookingLabels[bookingState(shoot)]}</span></button>`).join('')}
         ${shoots.length > 2 ? `<button type="button" class="calendar-overflow" data-action="shoot-day" data-value="${date}"
           aria-label="Show all ${shoots.length} shoots on ${dayLabel(date)}">+${shoots.length - 2} more</button>` : ''}
@@ -252,7 +255,8 @@ export function createHrViews(ui) {
         e(shoot.title), e(shoot.location), e((shoot.crew ?? []).map((member) => member.name).join(', ') || '—'),
         bookingLabels[bookingState(shoot)],
       ]);
-      printReport({ title: 'Shoot schedule', period: monthTitle(period),
+      const companies = [...new Set([...agenda,...postponed].map((row) => row.company || 'concept'))];
+      printReport({ title: 'Shoot schedule', period: monthTitle(period), company: companies.length === 1 ? companies[0] : companies.length ? null : 'concept',
         subject: shootFilter === 'all' ? (manager() ? 'All visible shoots' : 'My shoots') :
           shootFilter === 'mine' ? 'Assigned to me' : bookingLabels[shootFilter],
         content: `<h2>Scheduled shoots</h2>${agenda.length ? table('Scheduled shoots', columns, entries(agenda, false)) : empty('No shoots this month.')}
@@ -260,7 +264,7 @@ export function createHrViews(ui) {
       });
     };
     return `${heading('Shoot calendar', 'Browse bookings and scheduled holidays in IST.',
-      `<div class="card-actions">${manager() ? actionButton('Book shoot', 'new-shoot', 'plus') : viewLink('schedule', 'My schedule')}
+      `<div class="card-actions">${manager() ? actionButton('Book shoot', 'new-shoot', 'plus') : actionButton('Schedule Shoot', 'shoot-submission-add', 'plus')}
         ${actionButton('Print or save PDF', 'print-calendar', 'printer', 'secondary')}</div>`)}
       ${controls}${shootView === 'calendar' ? `<section class="hr-calendar" aria-label="Shoot calendar for ${monthTitle(period)}">
         ${weekdays.map((name) => `<strong class="hr-calendar-weekday">${name.slice(0, 3)}</strong>`).join('')}
@@ -565,13 +569,13 @@ export function createHrViews(ui) {
 
   const actions = {
     'print-attendance': () => manager() && printReport({
-      title: 'Attendance and working hours', ...attendancePrintScope, source: document.querySelector('#attendance-print'),
+      title: 'Attendance and working hours', company: ['concept','rio'].includes(attendanceCompany) ? attendanceCompany : attendanceCompany === 'both' ? null : 'concept', ...attendancePrintScope, source: document.querySelector('#attendance-print'),
     }),
     'print-calendar': () => calendarPrint?.(),
     'print-payslip': (_button, _value, id) => {
       const item = state().payslips.find((row) => row.id === id);
       if (!item) return;
-      printReport({ title: 'Monthly payslip', period: monthTitle(item.period),
+      printReport({ title: 'Monthly payslip', company: item.company === 'both' ? null : item.company || 'concept', period: monthTitle(item.period),
         subject: employee(item.employee_id)?.name || actor().name,
         content: table('Pay breakdown', ['Gross pay', 'Deductions', 'Net pay'], [[
           money(item.gross_paise), money(item.deductions_paise), money(item.gross_paise - item.deductions_paise),

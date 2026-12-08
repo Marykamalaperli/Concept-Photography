@@ -19,7 +19,7 @@ export function generateTemporaryPassword() {
   return password;
 }
 
-export function createAccountViews({ e, heading, empty, tag, avatar, table, action, link, openDialog, form, day, time, state, actor }) {
+export function createAccountViews({ e, heading, empty, tag, avatar, table, action, link, openDialog, form, day, time, today, state, actor }) {
   let filters;
   const resetFilters = () => filters = { query: '', company: '', role: '', department: '', employment: '', status: '', location: '', sort: 'name' };
   resetFilters();
@@ -142,7 +142,13 @@ export function createAccountViews({ e, heading, empty, tag, avatar, table, acti
           <label>Employment status<select name="employmentStatus">${choices(employment, person?.employment_status ?? 'employed')}</select></label>
           <label>Supervisor<select name="supervisorId">${option('', 'Unassigned')}${supervisors.map((value) => option(String(value.id), value.name, String(person?.supervisor_id))).join('')}</select></label>
           <label class="full">Assigned work location<input name="assignedLocation" maxlength="120" value="${e(person?.assigned_location)}"></label>
-        </div></details>`, person ? 'Save employee' : 'Create employee account'));
+        </div></details>
+        ${state().advancedStudio ? `<details class="full account-section"><summary>Individual shift</summary><div class="form-grid">
+          <label>Shift template<select name="shiftTemplate"><option value="">${person ? 'Keep existing assignments' : 'Studio standard policy'}</option>
+            <option value="A">A · 08:00–17:00</option><option value="B">B · 10:00–19:00</option><option value="C">C · 10:00–18:30</option></select></label>
+          <label>Effective from<input name="shiftFrom" type="date" value="${today()}" min="${today()}"></label>
+          <label class="full check-row"><input name="confirmAlternate" type="checkbox"> For Shift C, I confirm 8 hours 30 minutes gross with a 30-minute break and 8 hours net.</label>
+        </div></details>` : ''}`, person ? 'Save employee' : 'Create employee account'));
   }
 
   function handover(person, password) {
@@ -159,6 +165,8 @@ export function createAccountViews({ e, heading, empty, tag, avatar, table, acti
     field.autocomplete = 'off';
   }
 
+  const shiftButton = (person) => state().advancedStudio && person && !person.deactivated ?
+    button('Assign shift', 'studio-assign-shift', 'clock-3', person.id) : '';
   function profile(person) {
     const frozen = person.account_status === 'archived';
     const supervisor = state().employees.find((staff) => staff.id === person.supervisor_id)?.name;
@@ -167,7 +175,7 @@ export function createAccountViews({ e, heading, empty, tag, avatar, table, acti
     openDialog('Employee profile', '', `
       <div class="profile-summary">${avatar(person)}<div><strong>${e(person.name)}</strong><p>${e(person.employee_code)} · ${e(person.role)}</p></div>${badge(person)}</div>
       <div class="card-actions employee-profile-actions">${frozen ? '' : button('Edit employee', 'edit-employee', 'pencil', person.id)}
-        ${button('Account actions', 'employee-actions', 'shield', person.id)}${!frozen ? photo(person) : ''}</div>
+        ${button('Account actions', 'employee-actions', 'shield', person.id)}${!frozen ? photo(person) + shiftButton(person) : ''}</div>
       <details class="account-section" open><summary>Overview</summary><dl class="account-data">${pair('Login email', person.email)}
         ${state().calendarFeeds ? pair('Calendar', calendar?.last_read_at ? 'Synced' : calendar ? 'Link created' : 'No link') : ''}
         ${pair('Employment status', employment[person.employment_status])}${pair('Last sign-in', person.last_sign_in_at ? day(person.last_sign_in_at) + ' · ' + time(person.last_sign_in_at) : 'Never signed in')}</dl></details>
@@ -184,7 +192,7 @@ export function createAccountViews({ e, heading, empty, tag, avatar, table, acti
         <div class="card-actions">${link('settings','Open work policies')}${link('leave','Open leave and holidays')}</div></details>
       <details class="account-section"><summary>Assigned work</summary><p>${jobs.filter((task) => !task.completed_at).length} open assignments</p>
         <div class="card-actions">${button('View employee schedule', 'employee-schedule', 'calendar-days', person.id)}</div></details>
-      <details class="account-section"><summary>Attendance</summary><div class="card-actions">${button('View employee attendance', 'employee-attendance', 'clock-3', person.id)}</div></details>
+      <details class="account-section"><summary>Attendance</summary><div class="card-actions">${button('View employee attendance', 'employee-attendance', 'clock-3', person.id)}${shiftButton(person)}</div></details>
       <details class="account-section"><summary>Employee Insights and confidential notes</summary>
         <div class="card-actions">${button('Open Employee Insights', 'insight-person', 'chart-no-axes-combined', person.id)}</div></details>
       <details class="account-section"><summary>Audit history</summary><div class="card-actions">${button('View employee account history', 'employee-audit', 'list', person.id)}</div></details>`);
