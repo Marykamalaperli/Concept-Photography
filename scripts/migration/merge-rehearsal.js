@@ -41,6 +41,17 @@ async function statIfPresent(path) {
 
 const fileStamp = ({ dev, ino, size, mtimeNs, ctimeNs }) => [dev, ino, size, mtimeNs, ctimeNs];
 const fileIdentity = ({ dev, ino }) => [dev, ino];
+const pathKey = (path) => process.platform === 'win32' ? path.toLowerCase() : path;
+
+async function canonicalPath(path) {
+  const absolute = resolve(path);
+  try { return await realpath(absolute); }
+  catch (error) {
+    const parent = dirname(absolute);
+    if (error.code !== 'ENOENT' || parent === absolute) throw error;
+    return join(await canonicalPath(parent), basename(absolute));
+  }
+}
 
 async function snapshotStamp(path) {
   for (const suffix of ['-wal', '-shm', '-journal']) {
@@ -258,20 +269,21 @@ function applyPlan(db, tables, changes, plan) {
 export async function mergeRehearsal({ baseline, rehearsal, production, outputDir, expectedPlan, dryRun = false }) {
   assert([baseline, rehearsal, production].every((value) => typeof value === 'string' && value), 'Supply three explicit snapshot paths.');
   assert(dryRun ? !outputDir && !expectedPlan : outputDir && isHash(expectedPlan), 'Use --dry-run or an output directory and the reviewed plan hash.');
-  const configuredLive = new Set([resolve(livePath), ...(process.env.DATABASE_PATH ? [resolve(process.env.DATABASE_PATH)] : [])]);
+  const livePaths = [livePath, ...(process.env.DATABASE_PATH ? [process.env.DATABASE_PATH] : [])];
+  const configuredLive = new Set((await Promise.all(livePaths.map(canonicalPath))).map(pathKey));
   const sources = await Promise.all([baseline, rehearsal, production].map(async (input) => {
     const path = resolve(input);
     assert(!(await statIfPresent(path))?.isSymbolicLink(), 'Use the real snapshot file path.');
     const actual = await realpath(path);
-    assert(!configuredLive.has(actual), 'The live database is protected. Supply a fresh production backup.');
+    assert(!configuredLive.has(pathKey(actual)), 'The live database is protected. Supply a fresh production backup.');
     return actual;
   }));
   const identities = await Promise.all(sources.map(async (source) => fileIdentity(await lstat(source, { bigint: true }))));
-  assert(new Set(sources).size === 3 && identities.every((value, index) => !identities.slice(0, index).some((other) => same(value, other))),
+  assert(new Set(sources.map(pathKey)).size === 3 && identities.every((value, index) => !identities.slice(0, index).some((other) => same(value, other))),
     'Supply three distinct snapshot files.');
   const output = outputDir ? join(await realpath(dirname(resolve(outputDir))), basename(resolve(outputDir))) : null;
   if (output) {
-    assert(!configuredLive.has(output) && !configuredLive.has(join(output, publishedFile)) && !await statIfPresent(output),
+    assert(!configuredLive.has(pathKey(output)) && !configuredLive.has(pathKey(join(output, publishedFile))) && !await statIfPresent(output),
       'Choose a new isolated output directory. Production and existing paths are protected.');
   }
   const directory = await mkdtemp(join(output ? dirname(output) : tmpdir(), 'workspace-rehearsal-merge-'));

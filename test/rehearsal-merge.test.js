@@ -167,7 +167,7 @@ for (const [label, target, sql, expected] of [
   test(`rehearsal merge stops for ${label}`, async (t) => {
     const { input } = await fixtures(t);
     write(input[target], (db) => db.exec(sql));
-    await assert.rejects(dryRun(input), expected);
+    await assert.rejects(dryRun(input), expected, label);
   });
 }
 
@@ -179,21 +179,21 @@ test('merge verifies the reviewed plan and rejects attachment corruption and liv
   const live = process.env.DATABASE_PATH;
   process.env.DATABASE_PATH = outputDir;
   try {
-    await assert.rejects(mergeRehearsal({ ...input, outputDir, expectedPlan: approved.plan }), /paths are protected/);
+    await assert.rejects(mergeRehearsal({ ...input, outputDir, expectedPlan: approved.plan }), /paths are protected/, 'configured live path must be rejected');
   } finally {
     if (live === undefined) delete process.env.DATABASE_PATH;
     else process.env.DATABASE_PATH = live;
   }
   await writeFile(join(fileStoragePath(input.production), privateId), Buffer.alloc(attachment.length));
-  await assert.rejects(mergeRehearsal({ ...input, outputDir, expectedPlan: approved.plan }), /checksum mismatch/);
+  await assert.rejects(mergeRehearsal({ ...input, outputDir, expectedPlan: approved.plan }), /checksum mismatch/, 'corrupt attachment must be rejected');
   assert.ok(!(await readdir(home)).includes('new'));
 });
 
 test('merge rejects live-style WAL sidecars and aliased sources', async (t) => {
   const { input } = await fixtures(t);
-  await assert.rejects(dryRun({ ...input, baseline: input.production }), /distinct snapshot files/);
+  await assert.rejects(dryRun({ ...input, baseline: input.production }), /distinct snapshot files/, 'aliased snapshots must be rejected');
   await writeFile(input.production + '-wal', 'incomplete');
-  await assert.rejects(dryRun(input), /without SQLite sidecars/);
+  await assert.rejects(dryRun(input), /without SQLite sidecars/, 'WAL sidecars must be rejected');
 });
 
 test('a production unique constraint fails closed during the simulated transaction', async (t) => {
@@ -202,5 +202,5 @@ test('a production unique constraint fails closed during the simulated transacti
     UPDATE expenses SET shoot_id=NULL WHERE id=303`));
   write(input.production, (db) => db.exec(`INSERT INTO tasks(id,title,employee_id,start_at,estimate,location,category,parent_shoot_id)
     VALUES(107,'Production editing',3,${when},60,'Studio','Editing',100)`));
-  await assert.rejects(dryRun(input), /SQLite constraint/);
+  await assert.rejects(dryRun(input), /SQLite constraint/, 'frozen production editing constraint must be checked');
 });
