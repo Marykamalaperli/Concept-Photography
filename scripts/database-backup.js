@@ -22,15 +22,22 @@ export function verifyDatabase(path) {
   }
 }
 
-async function verifyAttachments(database, directory, destination) {
+export async function verifyAttachments(database, directory, destination, { includeRetained = false } = {}) {
   const db = new DatabaseSync(database, { readOnly: true });
   let count = 0;
   try {
     const hasFiles = db.prepare("SELECT 1 FROM sqlite_schema WHERE type = 'table' AND name = 'private_files'").get();
     if (!hasFiles) return count;
-    const rows = db.prepare('SELECT id, byte_length, sha256 FROM private_files WHERE removed_at IS NULL ORDER BY id');
+    const rows = db.prepare(`SELECT id, byte_length, sha256, removed_at FROM private_files
+      WHERE removed_at IS NULL ${includeRetained ? 'OR purged_at IS NULL' : ''} ORDER BY id`);
     for (const row of rows.iterate()) {
-      const file = await open(attachmentPath(directory, row.id), constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
+      let file;
+      try {
+        file = await open(attachmentPath(directory, row.id), constants.O_RDONLY | (constants.O_NOFOLLOW || 0));
+      } catch (error) {
+        if (includeRetained && row.removed_at !== null && error.code === 'ENOENT') continue;
+        throw error;
+      }
       let bytes;
       try {
         const info = await file.stat();
