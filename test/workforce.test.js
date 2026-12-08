@@ -223,8 +223,8 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   await guest('state', null, 401, { 'If-None-Match': etag });
 
   const credentials = { email: 'staff@example.com', password: 'Employee test passphrase' };
-  const photographer = await admin('employees', { ...credentials, name: 'Team Member', role: 'Photographer', phone: '+91 98765 43210' });
-  const colleague = await admin('employees', { email: 'other@example.com', password: 'Other test passphrase', name: 'Other Member', role: 'Assistant' });
+  const photographer = await admin('employees', { ...credentials, name: 'Team Member', role: 'Photographer', company: 'concept', phone: '+91 98765 43210' });
+  const colleague = await admin('employees', { email: 'other@example.com', password: 'Other test passphrase', name: 'Other Member', role: 'Assistant', company: 'concept' });
   const staff = client();
   const other = client();
   await staff('login', credentials);
@@ -251,7 +251,7 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   const createShoot = {
     employeeId: photographer.id, title: 'Portrait shoot', location: 'Courtyard', category: 'Photo shoot',
     estimate: 90, startAt: new Date(Date.now() + 10 * 60_000).toISOString(), mapsUrl: maps(shootCoords),
-    clientName: 'Client Owner', clientPhone: '+91 99999 11111', income: '12000.50',
+    clientName: 'Client Owner', clientPhone: '+91 99999 11111', income: '12000.50', company: 'concept',
   };
   const additionalSites = [{ name: 'Rooftop', mapsUrl: maps(secondStop) }];
   const assigned = await admin('tasks', { ...createShoot, additionalSites });
@@ -361,11 +361,11 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
   assert.equal((await admin('tasks', { ...correction, editRevision: edited.edit_revision, additionalSites: [] })).additional_sites, '[]');
 
   const date = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Kolkata', year: 'numeric', month: '2-digit', day: '2-digit' }).format(Date.now());
-  const payment = await admin('payments', { taskId: assigned.id, amount: '1000.50', date, note: 'Deposit' });
+  const payment = await admin('payments', { taskId: assigned.id, amount: '1000.50', date, company: 'concept', note: 'Deposit' });
   assert.equal(payment.amount_paise, 100050);
-  await admin('payments', { taskId: assigned.id, amount: '11000.01', date }, 400);
+  await admin('payments', { taskId: assigned.id, amount: '11000.01', date, company: 'concept' }, 400);
   await admin('payments', { id: payment.id, amount: '1000.50', date, note: 'Corrected deposit reference' });
-  const expense = await admin('expenses', { name: 'Travel', category: 'Transport', amount: '200', date });
+  const expense = await admin('expenses', { name: 'Travel', category: 'Transport', amount: '200', date, company: 'concept' });
   await admin('expenses', { id: expense.id, name: 'Travel', category: 'Transport', amount: '250.25', date });
   await staff('payments', { taskId: assigned.id, amount: '50', date }, 403);
   await admin('employees', { ...photographer, editRevision: updatedPhotographer.edit_revision, name: 'Lead Team Member', password: 'Rotated example passphrase' });

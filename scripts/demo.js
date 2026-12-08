@@ -1,3 +1,4 @@
+import { installAdvancedStudio } from '../lib/advanced-studio-schema.js';
 import { spawn } from 'node:child_process';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
@@ -19,6 +20,7 @@ export async function seedDemo(database, { scale = 1, now = Date.now() } = {}) {
     throw error;
   }
   const db = openStore(new DatabaseSync(database));
+  installAdvancedStudio(db);
   try {
     const logins = [['manager@studio.example.invalid', 'Rehearsal Manager', randomBytes(16).toString('base64url')],
       ['photographer@studio.example.invalid', 'Rehearsal Photographer', randomBytes(16).toString('base64url')]];
@@ -30,10 +32,10 @@ export async function seedDemo(database, { scale = 1, now = Date.now() } = {}) {
     try {
       db.prepare("UPDATE installation SET kind = 'rehearsal', rehearsal_id = ? WHERE id = 1").run(randomUUID());
       const addEmployee = db.prepare(`
-        INSERT INTO employees (id, name, email, role, color, is_admin, password_hash, employment_start, permission_role) VALUES (?,?,?,?,?,?,?,?,?)
+        INSERT INTO employees (id, name, email, role, color, is_admin, password_hash, employment_start, permission_role, company) VALUES (?,?,?,?,?,?,?,?,?,?)
       `);
-      addEmployee.run(1, logins[0][1], logins[0][0], 'Administrator', 'peach', 1, hashes[0], startOfEmployment, 'General Employee');
-      addEmployee.run(2, logins[1][1], logins[1][0], 'Photographer', 'sage', 0, hashes[1], startOfEmployment, 'Photographer');
+      addEmployee.run(1, logins[0][1], logins[0][0], 'Administrator', 'peach', 1, hashes[0], startOfEmployment, 'General Employee', 'both');
+      addEmployee.run(2, logins[1][1], logins[1][0], 'Photographer', 'sage', 0, hashes[1], startOfEmployment, 'Photographer', 'concept');
       for (let id = 3; id <= Math.max(5, scale * 4); id++) {
         addEmployee.run(id, 'Rehearsal crew ' + id, 'crew-' + id + '@studio.example.invalid', 'Editor', 'lavender', 0, null, startOfEmployment, 'Video Editor');
       }

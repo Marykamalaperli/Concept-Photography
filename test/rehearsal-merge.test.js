@@ -6,6 +6,8 @@ import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { fileStoragePath } from '../lib/local-files.js';
+import { openWorkspaceDatabase } from '../lib/workspace-database.js';
+import { createBackup, restoreBackup } from '../scripts/database-backup.js';
 import { openStore } from '../store.js';
 import { mergeRehearsal } from '../scripts/migration/merge-rehearsal.js';
 import { removeWorkspaceManagement } from '../scripts/migration/workspace-29-schema.js';
@@ -203,4 +205,35 @@ test('a production unique constraint fails closed during the simulated transacti
   write(input.production, (db) => db.exec(`INSERT INTO tasks(id,title,employee_id,start_at,estimate,location,category,parent_shoot_id)
     VALUES(107,'Production editing',3,${when},60,'Studio','Editing',100)`));
   await assert.rejects(dryRun(input), /SQLite constraint/, 'frozen production editing constraint must be checked');
+});
+
+test('staged schema 29 transfer and direct 30 upgrade preserve reviewed changes and recoverable attachments', async (t) => {
+  const { input, home, privateId, retainedId } = await fixtures(t);
+  const plan = await dryRun(input);
+  const merged = await mergeRehearsal({ ...input, outputDir:join(home,'staged'), expectedPlan:plan.plan });
+  const before = [input.rehearsal,merged.database].map((path) => Object.fromEntries(
+    ['employees','clients','expenses','tasks','shoot_crew','payments','private_files','business_audit','auth_sessions'].map((table) => {
+      const columns = inspect(path,`PRAGMA table_info(${table})`).map(({ name }) => name).join(',');
+      return [table,{columns,rows:inspect(path,`SELECT ${columns} FROM ${table} ORDER BY 1,2`)}];
+    })));
+  for (const [index,path] of [input.rehearsal,merged.database].entries()) {
+    const opened = openWorkspaceDatabase(path,join(home,'migration-snapshots'));
+    assert.equal(opened.prepare('PRAGMA user_version').get().user_version,31);
+    assert.equal(opened.prepare('PRAGMA integrity_check').get().integrity_check,'ok');
+    assert.deepEqual(opened.prepare('PRAGMA foreign_key_check').all(),[]);
+    opened.close();
+    for (const [table,{columns,rows}] of Object.entries(before[index])) {
+      assert.deepEqual(inspect(path,`SELECT ${columns} FROM ${table} ORDER BY 1,2`),rows);
+    }
+  }
+  const stages = await readdir(join(home,'migration-snapshots'));
+  assert.equal(stages.length,2);
+  for (const stage of stages) assert.equal(inspect(join(home,'migration-snapshots',stage,'workspace.sqlite'),'PRAGMA user_version')[0].user_version,30);
+  assert.equal(inspect(merged.database,"SELECT COUNT(*) AS n FROM business_audit WHERE action='rehearsal business change imported'")[0].n,8);
+  for (const id of [privateId,retainedId]) assert.deepEqual(await readFile(join(fileStoragePath(merged.database),id)),attachment);
+  const backup = await createBackup(merged.database,join(home,'backups'));
+  const restored = join(home,'restored.sqlite');
+  await restoreBackup(backup,restored);
+  assert.equal(inspect(restored,'PRAGMA user_version')[0].user_version,31);
+  assert.deepEqual(await readFile(join(fileStoragePath(restored),privateId)),attachment);
 });

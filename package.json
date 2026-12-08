@@ -16,10 +16,13 @@
     "migration:rehearse": "node scripts/migration/rehearse-office.js",
     "verify:release": "npm test && npm audit --audit-level=high && npm run build:pages && npm run migration:rehearse",
     "install:font": "node scripts/install-nohemi.js",
-    "inspect:data": "node --env-file-if-exists=.env scripts/inspect-workspace-data.js"
+    "inspect:data": "node --env-file-if-exists=.env scripts/inspect-workspace-data.js",
+    "install:letterhead": "node --env-file-if-exists=.env scripts/install-letterhead.js"
   },
   "dependencies": {
-    "lucide-static": "^0.468.0"
+    "fflate": "0.8.4",
+    "lucide-static": "^0.468.0",
+    "pdfkit": "0.17.2"
   },
   "devDependencies": {
     "esbuild": "0.28.2"

@@ -23,7 +23,7 @@ test('private uploads enforce scope, protect completion evidence and restore ori
   const hash = await hashPassword(password);
   try {
     const employee = db.prepare(`
-      INSERT INTO employees (id, name, role, email, color, is_admin, password_hash) VALUES (?, ?, 'Editor', ?, 'sage', ?, ?)
+      INSERT INTO employees (id, name, role, email, color, is_admin, password_hash, company) VALUES (?, ?, 'Editor', ?, 'sage', ?, ?, 'concept')
     `);
     for (const [id, name, manager] of [[1, 'Manager', 1], [2, 'Editor', 0], [3, 'Unassigned', 0]]) {
       employee.run(id, name, name.toLowerCase() + '@example.invalid', manager, hash);
@@ -127,7 +127,7 @@ test('private uploads enforce scope, protect completion evidence and restore ori
   const bookingResponse = await json('tasks', manager, {
     title: 'Assigned project shoot', category: 'Photo shoot', employeeId: 2, location: 'Studio', latitude: 17.38, longitude: 78.48,
     startAt: new Date(shootStart).toISOString(), endAt: new Date(shootStart + 3_600_000).toISOString(),
-    income: '100', clientId: 1, projectId: project.id,
+    income: '100', company: 'concept', clientId: 1, projectId: project.id,
   });
   assert.equal(bookingResponse.status, 200);
   assert.equal((await api('files/' + loose.id, { headers: { cookie: staff } })).status, 404);

@@ -75,7 +75,7 @@ test('clean provisioning is idempotent, requires first-use security, and recover
     const counts = await command('scripts/inspect-workspace-data.js', path);
     assert.equal(counts.code, 0);
     const inspected = JSON.parse(counts.stdout);
-    assert.equal(inspected.schema, 30);
+    assert.equal(inspected.schema, 31);
     assert.equal(inspected.provenance, 'workspace');
     assert.deepEqual(Object.entries(inspected.counts).filter(([, count]) => count > 0), [['employees', 1]]);
     const original = db.prepare('SELECT * FROM employees').get();
@@ -305,7 +305,7 @@ test('opening a prior workspace makes a verified pre-migration snapshot and pres
 
   const upgraded = openWorkspaceDatabase(path, backups);
   try {
-    assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 30);
+    assert.equal(upgraded.prepare('PRAGMA user_version').get().user_version, 31);
     assert.equal(upgraded.prepare('SELECT kind FROM installation').get().kind, 'legacy-unclassified');
     const employees = upgraded.prepare('SELECT * FROM employees ORDER BY id').all();
     assert.deepEqual(employees.map((row) => [row.id, row.password_hash, row.password_change_required, row.profile_setup_required, row.deactivated]),

@@ -91,6 +91,7 @@ const assets = new Map([
   ['/work-hours.js', ['lib/work-hours.js', 'text/javascript']],
   ['/hr-policy.js', ['lib/hr-policy.js', 'text/javascript']],
   ['/app.js', ['public/app.js', 'text/javascript']],
+  ['/advanced-views.js', ['public/advanced-views.js', 'text/javascript']],
   ['/finance-report.js', ['public/finance-report.js', 'text/javascript']],
   ['/start-workspace.js', ['public/start-workspace.js', 'text/javascript']],
   ['/access-view.js', ['public/access-view.js', 'text/javascript']],
@@ -218,7 +219,8 @@ const handle = async (req, res) => {
     const status = error.status || (error.code === 'ENOENT' ? 404 : 500);
     if (status === 500) console.error('Request failed.', error.code ?? error.name);
     sendJson(res, status, { error: status === 500 ? 'Something went wrong. Try again.' : error.message,
-      ...(status === 409 && error.conflicts ? { conflicts: error.conflicts } : {}) });
+      ...(status === 409 && error.conflicts ? { conflicts: error.conflicts } : {}),
+      ...(status === 409 && error.attemptId ? { attemptId: error.attemptId } : {}) });
   }
 };
 
@@ -283,6 +285,9 @@ server.listen(port, host, () => {
   const displayHost = host.includes(':') ? `[${host}]` : host;
   const localUrl = `${keyPath ? 'https' : 'http'}://${displayHost}:${server.address().port}`;
   calendar = createCalendar({ workspaceUrl: publicOrigin?.origin ?? localUrl });
-  api = createApi(db, { secureCookies, mobilePush, calendar, siteOrigin: publicOrigin?.origin });
+  api = createApi(db, { secureCookies, mobilePush, calendar, siteOrigin: publicOrigin?.origin, studioOptions: {
+    directory: process.env.DOCUMENT_ASSET_DIRECTORY || (database !== ':memory:' ? resolve(dirname(database), 'document-assets') : null),
+    font: process.env.DOCUMENT_FONT_FILE || undefined,
+  } });
   console.log(`Concept Photography workspace listening on ${localUrl}`);
 });
