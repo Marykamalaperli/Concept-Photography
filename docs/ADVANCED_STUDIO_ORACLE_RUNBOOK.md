@@ -1,6 +1,6 @@
 # Schema 31 Oracle rehearsal, cutover and rollback
 
-Begin with [Advanced studio management](ADVANCED_STUDIO_MANAGEMENT.md), the approved [production rehearsal transfer](ORACLE_REHEARSAL_DATA_TRANSFER.md) and the existing [cloud infrastructure runbook](CLOUD_DEPLOYMENT.md). Production remains subject to separate owner acceptance.
+Begin with [Advanced studio management](ADVANCED_STUDIO_MANAGEMENT.md), the approved [production rehearsal transfer](ORACLE_REHEARSAL_DATA_TRANSFER.md) and the existing [cloud infrastructure runbook](CLOUD_DEPLOYMENT.md). Use the [final transfer runbook](ADVANCED_STUDIO_FINAL_TRANSFER.md) when applying owner-approved schema 31 rehearsal changes. Production remains subject to separate owner acceptance.
 
 ## Rehearse on copies
 
