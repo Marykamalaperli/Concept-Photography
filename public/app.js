@@ -316,12 +316,11 @@ function renderChrome() {
   updateChrome(sidebar, `
     <button class="icon-button sidebar-close" type="button" aria-label="Close navigation" data-action="menu">${icon('x')}</button>
     <a class="brand" href="#dashboard" aria-label="Concept Photography and Rio Ad Agency dashboard">
-      <span class="brand-studio"><img class="brand-mark" src="./brand-mark.png" width="34" height="34" alt="">
+      <span class="brand-studio"><img class="brand-mark" src="./brand-mark.png" width="40" height="40" alt="">
         <span><strong>Concept</strong><small>Photography</small></span>
       </span>
-      <span class="brand-agency">${hasRioDrawerLogo ? `<span class="rio-mark brand-agency-frame">
-        <img src="./${rioDrawerLogo}" width="1080" height="1080" alt="">
-      </span>` : 'Rio Ad Agency'}</span>
+      ${hasRioDrawerLogo ? `<img class="brand-agency-mark" src="./${rioDrawerLogo}" width="432" height="157" alt="">`
+        : '<span class="brand-agency-name">Rio Ad Agency</span>'}
     </a>
     <nav class="nav" aria-label="Workspace">
       ${navGroups.map(([title, keys]) => {

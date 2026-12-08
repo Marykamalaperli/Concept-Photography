@@ -28,11 +28,11 @@ cd "$stage"
 npm ci --omit=dev
 npm run install:font -- /approved/private/path/Nohemi-Font-Family.zip
 npm run install:font -- --check
-test -s public/rio-ad-agency-stacked.png
-test -s public/rio-ad-agency-horizontal.png
+test -s public/rio-ad-agency-stacked-dark.png
+test -s public/rio-ad-agency-horizontal-dark.png
 ```
 
-Compare the two PNGs in the staging checkout with the approved originals. The sign-in page and drawer trim the outer white margins in the layout and keep a white background behind the artwork for contrast. The app displays text branding if a logo file is absent. Treat missing or unverified artwork as an open release check even if the app and CI build successfully. If Git reports unapproved local changes, reconcile them before proceeding.
+Check the transparent artwork on the sign-in photo and the black drawer in Light, Dark, and System modes. Compare the orange spiral and wordmark shapes with the approved originals in `public/rio-ad-agency-stacked.png` and `public/rio-ad-agency-horizontal.png`. The displayed variants use white lettering on these dark surfaces. Both black-lettered variants are available for light surfaces. The app displays text branding if a Rio logo file is absent. Treat missing or unverified artwork as an open release check. If Git reports unapproved local changes, reconcile them before proceeding.
 
 ## 2. Take and verify a backup
 

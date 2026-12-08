@@ -1,15 +1,9 @@
 .sidebar{position:fixed;inset:0 auto 0 0;width:var(--sidebar);background:var(--night);color:var(--night-ink);display:flex;flex-direction:column;z-index:5;padding:24px 13px 18px;overflow:auto;scrollbar-width:thin}
-.brand{display:grid;gap:8px;margin:0 8px 25px;padding:0 0 17px;border-bottom:1px solid var(--nav-lines)}
-.brand-studio{display:flex;gap:10px;align-items:center}
-.brand-agency{padding-inline-start:44px;color:var(--nav-muted);font-size:12px;font-weight:600}
-.brand-agency-frame{
-  --rio-logo-width:118%;
-  --rio-logo-x:-51.7%;
-  --rio-logo-y:-50.8%;
-  width:min(100%,144px);
-  aspect-ratio:2.5;
-}
-.brand-mark{display:block;flex:none;object-fit:contain}
+.brand{display:grid;gap:13px;margin:0 8px 25px;padding:0 0 17px;border-bottom:1px solid var(--nav-lines)}
+.brand-studio{display:grid;grid-template-columns:40px minmax(0,1fr);gap:10px;align-items:center}
+.brand-agency-name{padding-inline-start:50px;color:var(--nav-text);font-size:12px;font-weight:600}
+.brand-agency-mark{display:block;width:108px;max-width:100%;height:auto;object-fit:contain}
+.brand-mark{display:block;object-fit:contain}
 .brand strong,.brand small{display:block}
 .brand strong{font:720 18px/1.1 var(--font-primary)}
 .brand small{font-size:10px;letter-spacing:1.15px;color:var(--nav-muted);margin-top:3px}

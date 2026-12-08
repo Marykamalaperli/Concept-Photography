@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { build } from 'esbuild';
-import { accessView, appearanceField, rioSignInLogo, workspaceAddress } from '../public/access-view.js';
+import { accessView, appearanceField, rioSignInLogo, signInStudioLogo, workspaceAddress } from '../public/access-view.js';
 
 const output = new URL('../dist/', import.meta.url);
 const publicFiles = new URL('../public/', import.meta.url);
@@ -18,8 +18,8 @@ async function renderAccess(entry, slot, content, scriptName) {
   const [css, photo, logo, rioLogo, iconData, appearance, script] = await Promise.all([
     readFile(new URL('access.css', publicFiles), 'utf8'),
     dataUrl(publicFiles, 'sign-in.avif', 'image/avif'),
-    dataUrl(publicFiles, 'sign-in-logo.png', 'image/png'),
-    content.includes(rioSource) ? dataUrl(import.meta.url, 'rio-ad-agency-launcher.webp', 'image/webp') : '',
+    dataUrl(publicFiles, signInStudioLogo, 'image/png'),
+    content.includes(rioSource) ? dataUrl(publicFiles, rioSignInLogo, 'image/png') : '',
     Promise.all(icons.map((path) => dataUrl(packages, `lucide-static/${path.slice(2)}`, 'image/svg+xml'))),
     readFile(new URL('theme.js', publicFiles), 'utf8'),
     scriptName ? build({
@@ -28,7 +28,7 @@ async function renderAccess(entry, slot, content, scriptName) {
     }).then(({ outputFiles }) => outputFiles[0].text) : '',
   ]);
   const inlineIcons = new Map(icons.map((path, index) => [path, iconData[index]]));
-  const body = content.replace('./sign-in.avif', photo).replace('./sign-in-logo.png', logo)
+  const body = content.replace('./sign-in.avif', photo).replace(`./${signInStudioLogo}`, logo)
     .replace(rioSource, () => rioLogo)
     .replace(iconPath, (path) => inlineIcons.get(path));
   const scriptHashes = [appearance, script].filter(Boolean)

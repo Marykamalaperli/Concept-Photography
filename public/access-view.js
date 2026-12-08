@@ -1,5 +1,6 @@
-export const rioSignInLogo = 'rio-ad-agency-stacked.png';
-export const rioDrawerLogo = 'rio-ad-agency-horizontal.png';
+export const signInStudioLogo = 'sign-in-logo-dark.png';
+export const rioSignInLogo = 'rio-ad-agency-stacked-dark.png';
+export const rioDrawerLogo = 'rio-ad-agency-horizontal-dark.png';
 
 function accessIcon(name) {
   return `<i class="icon" aria-hidden="true" style="--icon:url('./icons/${name}.svg')"></i>`;
@@ -48,13 +49,9 @@ export function accessView({ title, description, content, hasRioLogo = false }) 
         <img src="./sign-in.webp" width="600" height="750" alt="" fetchpriority="high">
       </picture>
       <div class="auth-marks">
-        <img class="auth-brand" src="./sign-in-logo.png" width="108" height="154" alt="" fetchpriority="low">
-        ${hasRioLogo ? `<span class="rio-mark auth-agency-frame"><img class="auth-agency-mark"
-          src="./${rioSignInLogo}" width="1080" height="1080" alt="" fetchpriority="low"></span>` : ''}
-      </div>
-      <div class="auth-aside-copy">
-        <span aria-hidden="true"></span><h2>Concept<br>Photography</h2>
-        <p>Rio Ad Agency</p>
+        <img class="auth-brand" src="./${signInStudioLogo}" width="108" height="154" alt="" fetchpriority="low">
+        ${hasRioLogo ? `<img class="auth-agency-mark" src="./${rioSignInLogo}" width="512" height="289" alt="" fetchpriority="low">`
+          : '<span class="auth-agency-name" aria-hidden="true">Rio Ad Agency</span>'}
       </div>
     </section>
     <section class="auth-content" aria-labelledby="access-title">

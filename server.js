@@ -12,7 +12,7 @@ import { isIP } from 'node:net';
 import { openWorkspaceDatabase } from './lib/workspace-database.js';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { loginView, rioDrawerLogo, rioSignInLogo } from './public/access-view.js';
+import { loginView, rioDrawerLogo, rioSignInLogo, signInStudioLogo } from './public/access-view.js';
 import { sqliteAdapter } from './sqlite-adapter.js';
 import { createApi } from './lib/workspace-api.js';
 import { refreshReminders } from './lib/reminders.js';
@@ -24,7 +24,10 @@ import { minimizeHistoricalDetails } from './lib/retention.js';
 if (process.platform !== 'win32') process.umask(0o077);
 
 const root = dirname(fileURLToPath(import.meta.url));
-const installedRioLogos = [rioSignInLogo, rioDrawerLogo].filter((file) => existsSync(resolve(root, 'public', file)));
+const installedRioLogos = [rioSignInLogo, rioDrawerLogo,
+  'rio-ad-agency-stacked.png', 'rio-ad-agency-horizontal.png',
+  'rio-ad-agency-stacked-light.png', 'rio-ad-agency-horizontal-light.png',
+].filter((file) => existsSync(resolve(root, 'public', file)));
 const nohemi = readNohemi();
 const nohemiCSS = nohemi ? readFileSync(resolve(root, 'public/nohemi.css'), 'utf8') : '';
 if (!nohemi) console.warn('NOHEMI is unavailable. Install the supplied archive with npm run install:font and restart the workspace.');
@@ -104,6 +107,7 @@ const assets = new Map([
   ['/sign-in.webp', ['public/sign-in.webp', 'image/webp']],
   ['/sign-in.avif', ['public/sign-in.avif', 'image/avif']],
   ['/sign-in-logo.png', ['public/sign-in-logo.png', 'image/png']],
+  ['/' + signInStudioLogo, ['public/' + signInStudioLogo, 'image/png']],
   ['/attendance-policy.js', ['lib/attendance-policy.js', 'text/javascript']],
   ['/studio.webp', ['public/studio.webp', 'image/webp']],
 ]);

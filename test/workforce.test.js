@@ -185,7 +185,11 @@ test('workspace roles, personnel requests, crew attendance, payroll, and financi
 
   const document = await (await fetch(base)).text();
   assert.match(document, /<h1 id="access-title">Sign in<\/h1>/);
-  assert.match(document, /<p>Rio Ad Agency<\/p>/);
+  assert.match(document, /aria-label="Concept Photography and Rio Ad Agency"/);
+  assert.match(document, /src="\.\/rio-ad-agency-stacked-dark\.png"/);
+  const drawerLogo = await fetch(base + '/rio-ad-agency-horizontal-dark.png', { method: 'HEAD' });
+  assert.equal(drawerLogo.status, 200);
+  assert.equal(drawerLogo.headers.get('content-type'), 'image/png');
   assert.match(document, /name="email" type="email"/);
   assert.match(document, /name="password" type="password"/);
   assert.doesNotMatch(document, /Admin Dashboard|[Ss]etup token|[Ss]et up the first admin/);
