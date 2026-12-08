@@ -121,7 +121,7 @@ as_app bash -c 'cd "$1"; shift; exec "$@"' bash "$CODE" env \
   -u TRUST_PROXY_IP -u PUBLIC_ORIGIN -u TLS_KEY_PATH -u TLS_CERT_PATH -u WORKSPACE_LOG_DIRECTORY \
   HOST=127.0.0.1 PORT=4317 CONCEPT_REHEARSAL=1 SECURE_COOKIES=0 ENABLE_WEB_PUSH=0 \
   DATABASE_PATH="$WORK/test.sqlite" FILE_STORAGE_DIRECTORY="$WORK/test.sqlite.files" \
-  BACKUP_DIRECTORY="$WORK/test-backups" node server.js
+  BACKUP_DIRECTORY="$WORK/test-backups" node server.js || test "$?" -eq 130
 ```
 
 Leave the foreground process running while testing from a separate terminal on the owner's computer. Use the existing authenticated SSH target and any established identity or jump-host settings.
@@ -153,13 +153,15 @@ make_recovery() {
   members=("$base")
   if as_app test -d "$source.files"; then members+=("$base.files"); fi
   as_app tar -C "$(dirname "$source")" -cf - -- "${members[@]}" | \
-    as_app gpg --homedir "$enc_home" --symmetric --cipher-algo AES256 --output "$archive"
+    as_app gpg --homedir "$enc_home" --pinentry-mode loopback --no-symkey-cache \
+      --symmetric --cipher-algo AES256 --output "$archive"
   as_app test ! -e "$RECOVERY_DEST/$(basename "$archive")"
   as_app cp --no-clobber -- "$archive" "$RECOVERY_DEST/$(basename "$archive")"
   as_app cmp -- "$archive" "$RECOVERY_DEST/$(basename "$archive")"
   as_app sha256sum -- "$RECOVERY_DEST/$(basename "$archive")"
   as_app mkdir -m 0700 "$verified"
-  as_app gpg --homedir "$dec_home" --decrypt "$RECOVERY_DEST/$(basename "$archive")" | as_app tar -C "$verified" -xf -
+  as_app gpg --homedir "$dec_home" --pinentry-mode loopback --no-symkey-cache \
+    --decrypt "$RECOVERY_DEST/$(basename "$archive")" | as_app tar -C "$verified" -xf -
   as_app node "$BACKUP" verify "$verified/$base"
   as_app cmp -- "$source" "$verified/$base"
 }
@@ -192,6 +194,7 @@ sudo systemctl start "$ENCRYPTED_UNIT"
 test "$(systemctl show "$ENCRYPTED_UNIT" -p Result --value)" = success
 sudo journalctl -u "$ENCRYPTED_UNIT" -n 30 --no-pager
 
+FROZEN_DIGEST=$(as_app sha256sum -- "$LIVE_DB")
 FINAL=$(snapshot_live "$WORK/final-backup")
 as_app node "$BACKUP" verify "$FINAL"
 make_recovery "$FINAL" final-production-before-workforce-cutover
@@ -226,6 +229,9 @@ JS
 as_deploy git -C "$LIVE_APP" switch --detach "$CANDIDATE"
 as_deploy npm --prefix "$LIVE_APP" ci --omit=dev
 as_deploy npm --prefix "$LIVE_APP" run install:font -- --check
+test "$(systemctl show "$APP_UNIT" -p ActiveState --value)" = inactive
+for suffix in -wal -shm -journal; do sudo test ! -e "$LIVE_DB$suffix"; done
+test "$(as_app sha256sum -- "$LIVE_DB")" = "$FROZEN_DIGEST"
 as_app ln -- "$LIVE_DB" "$OLD_DB"
 as_app mv -T -- "$NEW_DB" "$LIVE_DB"
 sudo systemctl start "$APP_UNIT"
@@ -280,6 +286,8 @@ sudo systemctl start "$APP_UNIT"
 systemctl is-active "$APP_UNIT" caddy "$BACKUP_TIMER"
 curl --fail --silent --show-error https://workspace.conceptphotography.co.in/healthz
 ```
+
+If SQLite sidecars appear after any read-only backup, stop before selecting another file. Have the operator verify that all writers are stopped and safely checkpoint the current database through SQLite. Then take and verify a new frozen snapshot before continuing.
 
 If the current file store fails checksum verification against the chosen copy, recover and verify the matching file store in a separate protected location before changing service paths. The compatibility copy retains legacy-visible records including new bookings, receipts and expenses. The verified schema 30 source retains the added fields, pending proposals, lock metadata and import audit details. Keep approval and reconciliation work paused on the old version. Any writes on the compatibility release must be reconciled with the protected schema 30 source before reactivation.
 
